@@ -97,6 +97,74 @@ label {
   outline-offset: 2px;
 }
 
+// Cost shown as both % of purchase price and $ per year, side by side
+.cost-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.cost-group legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.dual-input {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.affix-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.affix-input .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.affix {
+  position: absolute;
+  font-size: 1rem;
+  color: #888;
+  pointer-events: none;
+}
+
+.affix.prefix {
+  left: 0.6rem;
+}
+
+.affix.prefix + .input {
+  padding-left: 1.4rem;
+}
+
+.affix.suffix {
+  right: 0.6rem;
+}
+
+.affix-input .input.has-suffix {
+  padding-right: 1.6rem;
+}
+
+// Hide number spinners so they don't cover the % / $ symbols
+.affix-input .input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.affix-input .input::-webkit-outer-spin-button,
+.affix-input .input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .page-layout {
   display: flex;
   justify-content: center;
@@ -139,4 +207,8 @@ label {
     position: static;
     margin-top: 2rem;
   }
+}
+.field-error {
+  font-size: 0.8rem;
+  color: #c0392b;
 }

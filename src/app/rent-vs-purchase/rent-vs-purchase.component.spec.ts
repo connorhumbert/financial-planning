@@ -2,9 +2,28 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { RentVsPurchaseComponent } from './rent-vs-purchase.component';
 
+// Standard amortized loan payment, computed independently of the component.
+function monthlyPayment(loan: number, annualRatePercent: number, years = 30): number {
+  const r = annualRatePercent / 100 / 12;
+  const n = years * 12;
+  return r === 0 ? loan / n : (loan * r) / (1 - Math.pow(1 + r, -n));
+}
+
+function expectWithin(actual: number, expected: number, tolerance: number): void {
+  expect(Math.abs(actual - expected))
+    .withContext(`expected ${actual} to be within ${tolerance} of ${expected}`)
+    .toBeLessThanOrEqual(tolerance);
+}
+
 describe('RentVsPurchaseComponent', () => {
   let component: RentVsPurchaseComponent;
   let fixture: ComponentFixture<RentVsPurchaseComponent>;
+
+  // Enter a monthly rent through the Rent column's first field.
+  function setRent(amount: number): void {
+    component.rentBase = amount;
+    component.onRentCostChange();
+  }
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,5 +38,617 @@ describe('RentVsPurchaseComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('test helper matches an external amortization calculator', () => {
+    // $817,871 at 6% for 30 years → $4,903.55 (from an outside calculator)
+    expect(monthlyPayment(817_871, 6)).toBeCloseTo(4903.55, 2);
+  });
+
+  describe('Rent column', () => {
+    it('totals rent, utilities, insurance and other', () => {
+      component.rentBase = 3000;
+      component.rentUtilities = 250;
+      component.rentInsurance = 25;
+      component.rentOther = 125;
+      component.onRentCostChange();
+
+      expect(component.rentMonthlyPayment).toBe(3400);
+    });
+
+    it('treats empty fields as $0', () => {
+      component.rentBase = 2000;
+      component.rentUtilities = null;
+      component.rentInsurance = null;
+      component.rentOther = 100;
+      component.onRentCostChange();
+
+      expect(component.rentMonthlyPayment).toBe(2100);
+    });
+
+    it('recalculates both purchase prices when a cost changes', () => {
+      setRent(3000);
+
+      expect(component.purchasePrice).toBeGreaterThan(0);
+      expect(component.downPaymentPurchasePrice).toBeGreaterThan(0);
+    });
+  });
+
+  describe('80% financing, amortizing column', () => {
+    // The longhand check, using only the numbers shown on the page:
+    //   P&I at the full rate + real estate tax + insurance + maintenance + HOA
+    //     − Tax Savings ÷ 12 = rent
+    function longhandMonthlyCost(
+      rate: number, { taxRate = 0, insRate = 0, maintenancePerYear = 0, hoaPerYear = 0 } = {}
+    ): number {
+      const price = component.downPaymentPurchasePrice;
+      return monthlyPayment(component.mortgageAmountDownPayment, rate)
+        + (price * taxRate) / 12
+        + (price * insRate) / 12
+        + maintenancePerYear / 12
+        + hoaPerYear / 12
+        - component.downPaymentTaxSavings / 12;
+    }
+
+    beforeEach(() => {
+      component.taxBracket = 0;
+      component.realEstateTax = { mode: 'percent', value: 0 };
+      component.homeOwnerIns = { mode: 'percent', value: 0 };
+    });
+
+    it('shows $0 when rent is $0', () => {
+      setRent(0);
+
+      expect(component.downPaymentPurchasePrice).toBe(0);
+      expect(component.mortgageAmountDownPayment).toBe(0);
+      expect(component.downPayment).toBe(0);
+    });
+
+    it('finds the mortgage whose payment equals the rent (no taxes or insurance)', () => {
+      setRent(4000);
+
+      expectWithin(component.downPaymentPurchasePrice, 833_958, 1);
+      expectWithin(component.mortgageAmountDownPayment, 667_166, 1);
+      expectWithin(monthlyPayment(component.mortgageAmountDownPayment, 6), 4000, 0.01);
+    });
+
+    it('splits the price into a 20% down payment and an 80% mortgage', () => {
+      setRent(4000);
+      const price = component.downPaymentPurchasePrice;
+
+      expect(component.downPayment).toBe(Math.round(price * 0.2));
+      expect(component.mortgageAmountDownPayment).toBe(Math.round(price * 0.8));
+    });
+
+    it('never goes over the monthly budget', () => {
+      setRent(4000);
+      const price = component.downPaymentPurchasePrice;
+
+      expect(monthlyPayment(price * 0.8, 6)).toBeLessThanOrEqual(4000);
+      // ...and $1 more would not fit
+      expect(monthlyPayment((price + 1) * 0.8, 6)).toBeGreaterThan(4000);
+    });
+
+    it('includes real estate tax and insurance entered as a % of price', () => {
+      component.realEstateTax = { mode: 'percent', value: 1 };
+      component.homeOwnerIns = { mode: 'percent', value: 0.25 };
+      setRent(4000);
+      const price = component.downPaymentPurchasePrice;
+
+      const total = monthlyPayment(price * 0.8, 6) + (price * 0.0125) / 12;
+      expectWithin(total, 4000, 0.01);
+    });
+
+    it('subtracts real estate tax and insurance entered as yearly $ amounts', () => {
+      component.realEstateTax = { mode: 'dollar', value: 9000 };
+      component.homeOwnerIns = { mode: 'dollar', value: 3000 };
+      setRent(4000);
+      const withFixedCosts = component.downPaymentPurchasePrice;
+
+      // $12,000/yr of fixed costs leaves $3,000/month for the loan
+      component.realEstateTax = { mode: 'dollar', value: 0 };
+      component.homeOwnerIns = { mode: 'dollar', value: 0 };
+      setRent(3000);
+
+      expectWithin(withFixedCosts, component.downPaymentPurchasePrice, 1);
+    });
+
+    it('shows $0 when fixed costs are more than the rent', () => {
+      component.realEstateTax = { mode: 'dollar', value: 60_000 };
+      setRent(4000);
+
+      expect(component.downPaymentPurchasePrice).toBe(0);
+    });
+
+    it('matches the longhand example: $4,000 rent with maintenance and HOA', () => {
+      component.taxBracket = 30;
+      component.realEstateTax = { mode: 'percent', value: 1 };
+      component.homeOwnerIns = { mode: 'percent', value: 0.25 };
+      component.maintenance = 3000;
+      component.hoaDues = 2400;
+      setRent(4000);
+
+      expectWithin(component.downPaymentPurchasePrice, 765_404, 1);
+      expectWithin(component.mortgageAmountDownPayment, 612_323, 1);
+      expect(component.downPaymentTaxSavings).toBe(11_022); // $612,323 × 6% × 30%
+      expectWithin(monthlyPayment(component.mortgageAmountDownPayment, 6), 3671.19, 0.01);
+      expectWithin(
+        longhandMonthlyCost(6, { taxRate: 0.01, insRate: 0.0025, maintenancePerYear: 3000, hoaPerYear: 2400 }),
+        4000, 0.1
+      );
+    });
+
+    it('subtracts the Tax Savings shown (loan under the $750k cap)', () => {
+      component.taxBracket = 30;
+      setRent(3000);
+
+      expect(component.mortgageAmountDownPayment).toBeLessThan(750_000);
+      expect(component.downPaymentTaxSavings).toBe(Math.round(component.mortgageAmountDownPayment * 0.06 * 0.3));
+      expectWithin(longhandMonthlyCost(6), 3000, 0.1);
+    });
+
+    it('caps tax savings at the $750k deductible mortgage limit', () => {
+      component.taxBracket = 30;
+      setRent(10_000);
+
+      expect(component.mortgageAmountDownPayment).toBeGreaterThan(750_000);
+      expect(component.downPaymentTaxSavings).toBe(Math.round(750_000 * 0.06 * 0.3));
+      expectWithin(longhandMonthlyCost(6), 10_000, 0.1);
+    });
+
+    it('balances at the 1% minimum interest rate', () => {
+      component.rate = 1;
+      component.taxBracket = 30;
+      setRent(4000);
+
+      expectWithin(longhandMonthlyCost(1), 4000, 0.1);
+    });
+
+    it('balances with $ costs in every field', () => {
+      component.taxBracket = 15;
+      component.realEstateTax = { mode: 'dollar', value: 7000 };
+      component.homeOwnerIns = { mode: 'dollar', value: 1800 };
+      component.maintenance = 5000;
+      component.hoaDues = 4200;
+      setRent(4000);
+
+      // $7,000 + $1,800 + $5,000 + $4,200 a year
+      expectWithin(longhandMonthlyCost(6, { maintenancePerYear: 7000 + 1800 + 5000, hoaPerYear: 4200 }), 4000, 0.1);
+    });
+
+    it('includes maintenance and HOA dues (both $ per year)', () => {
+      component.maintenance = 6000; // $500/month
+      component.hoaDues = 3000;     // $250/month
+      setRent(4000);
+      const withCosts = component.downPaymentPurchasePrice;
+
+      // $500 + $250 a month leaves $3,250 for everything else
+      component.maintenance = null;
+      component.hoaDues = null;
+      setRent(3250);
+
+      expectWithin(withCosts, component.downPaymentPurchasePrice, 1);
+    });
+  });
+
+  describe('real estate tax and insurance (% and $ fields)', () => {
+    it('shows the $ amount for a % value at the current price', () => {
+      const cost = { mode: 'percent' as const, value: 1 };
+
+      expect(component.costDollarDisplay(cost, 400_000)).toBe(4000);
+      expect(component.costPercentDisplay(cost, 400_000)).toBe(1);
+    });
+
+    it('shows the % for a $ value at the current price', () => {
+      const cost = { mode: 'dollar' as const, value: 5000 };
+
+      expect(component.costPercentDisplay(cost, 400_000)).toBe(1.25);
+      expect(component.costDollarDisplay(cost, 400_000)).toBe(5000);
+    });
+
+    it('leaves the derived field blank when there is no price yet', () => {
+      expect(component.costDollarDisplay({ mode: 'percent', value: 1 }, 0)).toBeNull();
+      expect(component.costPercentDisplay({ mode: 'dollar', value: 4000 }, 0)).toBeNull();
+    });
+
+    it('uses whichever field was edited last', () => {
+      setRent(4000);
+      component.onCostInput(component.realEstateTax, 'dollar', 6000);
+
+      expect(component.realEstateTax).toEqual({ mode: 'dollar', value: 6000 });
+
+      component.onCostInput(component.realEstateTax, 'percent', 1.5);
+
+      expect(component.realEstateTax).toEqual({ mode: 'percent', value: 1.5 });
+    });
+
+    it('recalculates the price when a cost is edited', () => {
+      setRent(4000);
+      const before = component.downPaymentPurchasePrice;
+
+      component.onCostInput(component.realEstateTax, 'percent', 2);
+
+      expect(component.downPaymentPurchasePrice).toBeLessThan(before);
+    });
+  });
+
+  describe('100% financing, interest-only column', () => {
+    // The longhand check: yearly cost at the shown price, divided by 12, should equal the rent.
+    //   interest + real estate tax + insurance + flat yearly costs (maintenance, HOA)
+    //     − tax savings − (pledge return on 20% of price)
+    // Defaults: 1% real estate tax, 0.25% insurance, 4% pledge return.
+    function longhandMonthlyCost(
+      P: number, rate: number, bracket: number,
+      { taxRate = 0.01, insRate = 0.0025, pledgeReturn = 0.04, flatYearly = 0 } = {}
+    ): number {
+      const interest = P * rate;
+      const realEstateTax = P * taxRate;
+      const insurance = P * insRate;
+      const taxSavings = Math.min(P, 750_000) * rate * bracket;
+      const pledgeIncome = P * 0.2 * pledgeReturn;
+      return (interest + realEstateTax + insurance + flatYearly - taxSavings - pledgeIncome) / 12;
+    }
+
+    it('shows $0 when rent is $0', () => {
+      setRent(0);
+
+      expect(component.purchasePrice).toBe(0);
+      expect(component.taxSavings).toBe(0);
+      expect(component.pledgeAmount).toBe(0);
+      expect(component.incomeFromPledge).toBe(0);
+    });
+
+    it('matches the longhand example: $4,000 rent, 6%, 15% bracket', () => {
+      component.taxBracket = 15;
+      setRent(4000);
+      const P = component.purchasePrice;
+
+      expectWithin(P, 848_837, 1);
+      expect(component.taxSavings).toBe(6750);         // $750k cap × 6% × 15%
+      expect(component.incomeFromPledge).toBe(6791);   // 4% on 20% of price
+      expect(component.pledgeAmount).toBe(331_046);    // 39% of price
+      expectWithin(longhandMonthlyCost(P, 0.06, 0.15), 4000, 0.1);
+    });
+
+    it('balances using the numbers shown on the page', () => {
+      component.taxBracket = 15;
+      setRent(4000);
+      const P = component.purchasePrice;
+
+      // Exactly the longhand a user would do from the displayed fields
+      const yearly = P * 0.06 + P * 0.01 + P * 0.0025 - component.taxSavings - component.incomeFromPledge;
+      expectWithin(yearly / 12, 4000, 0.1);
+    });
+
+    it('balances with no tax savings (0% bracket)', () => {
+      component.taxBracket = 0;
+      setRent(4000);
+
+      // $48,000 ÷ (6% + 1% + 0.25% − 0.8%)
+      expectWithin(component.purchasePrice, 744_186, 1);
+      expectWithin(longhandMonthlyCost(component.purchasePrice, 0.06, 0), 4000, 0.1);
+    });
+
+    it('balances below the deduction cap', () => {
+      component.taxBracket = 30;
+      setRent(2000);
+      const P = component.purchasePrice;
+
+      expect(P).toBeLessThan(750_000);
+      expect(component.taxSavings).toBe(Math.round(P * 0.06 * 0.3));
+      expectWithin(longhandMonthlyCost(P, 0.06, 0.3), 2000, 0.1);
+    });
+
+    it('balances above the deduction cap (default 30% bracket)', () => {
+      component.taxBracket = 30;
+      setRent(4000);
+      const P = component.purchasePrice;
+
+      expect(P).toBeGreaterThan(750_000);
+      expectWithin(P, 953_488, 1);
+      expectWithin(longhandMonthlyCost(P, 0.06, 0.3), 4000, 0.1);
+    });
+
+    it('balances at the 1% minimum interest rate', () => {
+      component.rate = 1;
+      component.taxBracket = 30;
+      setRent(4000);
+
+      expect(Number.isFinite(component.purchasePrice)).toBeTrue();
+      expectWithin(longhandMonthlyCost(component.purchasePrice, 0.01, 0.3), 4000, 0.1);
+    });
+
+    it('caps tax savings at the $750k deductible mortgage limit', () => {
+      component.taxBracket = 30;
+      setRent(8000);
+
+      expect(component.taxSavings).toBe(13_500); // 750,000 × 6% × 30%
+    });
+
+    it('uses the same tax savings for the price and the display', () => {
+      component.taxBracket = 30;
+      setRent(4000);
+
+      // Tax savings shown must be the tax savings on the price shown
+      const P = component.purchasePrice;
+      expect(component.taxSavings).toBe(Math.round(Math.min(P, 750_000) * 0.06 * 0.3));
+    });
+
+    it('computes pledge amount (39%) and income from pledge (20% at 4%)', () => {
+      setRent(4000);
+      const P = component.purchasePrice;
+
+      expect(component.pledgeAmount).toBe(Math.round(P * 0.39));
+      expect(component.incomeFromPledge).toBe(Math.round(P * 0.2 * 0.04));
+    });
+
+    it('rises with rent', () => {
+      setRent(3000);
+      const lower = component.purchasePrice;
+      setRent(3500);
+
+      expect(component.purchasePrice).toBeGreaterThan(lower);
+    });
+
+    describe('real estate tax and insurance', () => {
+      it('defaults to 1% tax and 0.25% insurance', () => {
+        expect(component.realEstateTax).toEqual({ mode: 'percent', value: 1 });
+        expect(component.homeOwnerIns).toEqual({ mode: 'percent', value: 0.25 });
+      });
+
+      it('uses edited % values in the price', () => {
+        component.taxBracket = 0;
+        component.onCostInput(component.realEstateTax, 'percent', 2);
+        component.onCostInput(component.homeOwnerIns, 'percent', 0.5);
+        setRent(4000);
+
+        expectWithin(longhandMonthlyCost(component.purchasePrice, 0.06, 0, { taxRate: 0.02, insRate: 0.005 }), 4000, 0.1);
+      });
+
+      it('gives the same price for a cost entered in $ as for the equivalent %', () => {
+        component.taxBracket = 30;
+        setRent(4000);
+        const priceWithPercent = component.purchasePrice;
+        const taxDollars = component.costDollarDisplay(component.realEstateTax, priceWithPercent)!;
+        const insDollars = component.costDollarDisplay(component.homeOwnerIns, priceWithPercent)!;
+
+        component.onCostInput(component.realEstateTax, 'dollar', taxDollars);
+        component.onCostInput(component.homeOwnerIns, 'dollar', insDollars);
+
+        // Whole-dollar rounding of the $ amounts moves the price by only a few dollars
+        expectWithin(component.purchasePrice, priceWithPercent, 25);
+      });
+
+      it('lowers the price as a fixed $ cost goes up', () => {
+        setRent(4000);
+        component.onCostInput(component.realEstateTax, 'dollar', 5000);
+        const lowerTax = component.purchasePrice;
+
+        component.onCostInput(component.realEstateTax, 'dollar', 10_000);
+
+        expect(component.purchasePrice).toBeLessThan(lowerTax);
+      });
+
+      it('shows $0 when fixed costs are more than the rent', () => {
+        component.onCostInput(component.realEstateTax, 'dollar', 60_000);
+        setRent(4000);
+
+        expect(component.purchasePrice).toBe(0);
+      });
+
+      it('includes maintenance and HOA dues (both $ per year)', () => {
+        component.taxBracket = 30;
+        component.maintenance = 6000;
+        component.hoaDues = 3000;
+        setRent(4000);
+
+        // $6,000 + $3,000 = $9,000 a year of flat costs
+        expectWithin(longhandMonthlyCost(component.purchasePrice, 0.06, 0.3, { flatYearly: 9000 }), 4000, 0.1);
+      });
+
+      it('balances with $ costs in every field', () => {
+        component.taxBracket = 15;
+        component.realEstateTax = { mode: 'dollar', value: 7000 };
+        component.homeOwnerIns = { mode: 'dollar', value: 1800 };
+        component.maintenance = 5000;
+        component.hoaDues = 4200;
+        setRent(4000);
+
+        // $7,000 + $1,800 + $5,000 + $4,200 = $18,000 a year of flat costs
+        expectWithin(
+          longhandMonthlyCost(component.purchasePrice, 0.06, 0.15, { taxRate: 0, insRate: 0, flatYearly: 18_000 }),
+          4000, 0.1
+        );
+      });
+
+      it('lowers the price when maintenance or HOA dues are added', () => {
+        setRent(4000);
+        const without = component.purchasePrice;
+
+        component.hoaDues = 3600;
+        component.onRentMonthlyPaymentChange('');
+
+        expect(component.purchasePrice).toBeLessThan(without);
+      });
+
+      it('are shared with the 80% financing column (same property)', () => {
+        setRent(4000);
+        const before = [component.purchasePrice, component.downPaymentPurchasePrice];
+
+        component.onCostInput(component.realEstateTax, 'percent', 3);
+
+        expect(component.purchasePrice).toBeLessThan(before[0]);
+        expect(component.downPaymentPurchasePrice).toBeLessThan(before[1]);
+      });
+
+      it('applies the same flat $ amounts to both columns', () => {
+        component.onCostInput(component.realEstateTax, 'dollar', 4000);
+        component.hoaDues = 2400;
+        setRent(4000);
+
+        // Same $4,000 tax in both columns; each column shows its own % of price
+        expect(component.costDollarDisplay(component.realEstateTax, component.purchasePrice)).toBe(4000);
+        expect(component.costDollarDisplay(component.realEstateTax, component.downPaymentPurchasePrice)).toBe(4000);
+        expect(component.costPercentDisplay(component.realEstateTax, component.purchasePrice))
+          .not.toBe(component.costPercentDisplay(component.realEstateTax, component.downPaymentPurchasePrice));
+      });
+    });
+  });
+
+  describe('pledge return (100% financing)', () => {
+    it('defaults to 4%', () => {
+      expect(component.pledgeReturn).toBe(4);
+    });
+
+    it('uses the edited return in income from pledge and the price', () => {
+      component.taxBracket = 30;
+      component.pledgeReturn = 6;
+      setRent(4000);
+      const P = component.purchasePrice;
+
+      expect(component.incomeFromPledge).toBe(Math.round(P * 0.2 * 0.06));
+      const yearly = P * 0.06 + P * 0.0125 - component.taxSavings - P * 0.2 * 0.06;
+      expectWithin(yearly / 12, 4000, 0.1);
+    });
+
+    it('raises the price as the return goes up', () => {
+      setRent(4000);
+      const atFour = component.purchasePrice;
+
+      component.pledgeReturn = 5;
+      component.onRentMonthlyPaymentChange('');
+
+      expect(component.purchasePrice).toBeGreaterThan(atFour);
+    });
+
+    it('gives no pledge income at 0% (or empty)', () => {
+      component.pledgeReturn = null;
+      setRent(4000);
+
+      expect(component.incomeFromPledge).toBe(0);
+      expect(component.pledgeReturnTooHigh).toBeFalse();
+    });
+
+    it('flags a return so high that every price fits', () => {
+      // 6% + 1% + 0.25% = 7.25% of price per year; 20% × 36.25% covers all of it
+      component.pledgeReturn = 40;
+      setRent(4000);
+
+      expect(component.pledgeReturnTooHigh).toBeTrue();
+      expect(component.maxPledgeReturn).toBeCloseTo(36.25, 6);
+      expect(component.purchasePrice).toBe(0);
+
+      component.pledgeReturn = 30;
+      component.onRentMonthlyPaymentChange('');
+
+      expect(component.pledgeReturnTooHigh).toBeFalse();
+      expect(component.purchasePrice).toBeGreaterThan(0);
+    });
+  });
+
+  describe('interest rate minimum', () => {
+    it('flags rates below 1%', () => {
+      component.rate = 0.5;
+      expect(component.rateBelowMinimum).toBeTrue();
+
+      component.rate = 1;
+      expect(component.rateBelowMinimum).toBeFalse();
+    });
+
+    it('calculates with 1% while a lower rate is typed', () => {
+      component.rate = 1;
+      setRent(4000);
+      const atOnePercent = [component.purchasePrice, component.downPaymentPurchasePrice];
+
+      component.rate = 0.5;
+      setRent(4000);
+
+      expect([component.purchasePrice, component.downPaymentPurchasePrice]).toEqual(atOnePercent);
+      expect(Number.isFinite(component.purchasePrice)).toBeTrue();
+    });
+
+    it('snaps a too-low or empty rate to 1% when leaving the field', () => {
+      component.rate = 0.25;
+      component.onRateBlur();
+      expect(component.rate).toBe(1);
+
+      component.rate = null as unknown as number;
+      component.onRateBlur();
+      expect(component.rate).toBe(1);
+    });
+
+    it('leaves a valid rate alone when leaving the field', () => {
+      component.rate = 6.5;
+      component.onRateBlur();
+
+      expect(component.rate).toBe(6.5);
+    });
+  });
+
+  describe('tax bracket', () => {
+    it('offers 0% to 50% in steps of 5', () => {
+      expect(component.incrementOptions).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50]);
+    });
+
+    it('updates from the dropdown and recalculates', () => {
+      setRent(4000);
+      const before = component.taxSavings;
+
+      component.onIncrementChange({ target: { value: '0' } } as unknown as Event);
+
+      expect(component.taxBracket).toBe(0);
+      expect(component.taxSavings).toBe(0);
+      expect(before).toBeGreaterThan(0);
+    });
+  });
+
+  describe('page', () => {
+    function typeInto(input: HTMLInputElement, value: string): void {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('shows the rent total as the user types', async () => {
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+
+      typeInto(el.querySelector<HTMLInputElement>('#rentBase')!, '3000');
+      typeInto(el.querySelector<HTMLInputElement>('#rentUtilities')!, '200');
+
+      expect(el.querySelector<HTMLInputElement>('#rentMonthlyPayment')!.value).toBe('$3,200.00');
+    });
+
+    it('shows "No maximum" and a warning when the pledge return is too high', async () => {
+      component.showAdvanced = true;
+      setRent(4000);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+
+      typeInto(el.querySelector<HTMLInputElement>('#pledgeReturn')!, '40');
+
+      expect(el.querySelector<HTMLInputElement>('#purchasePrice')!.value).toBe('No maximum');
+      expect(el.textContent).toContain('Use less than 36.25%');
+    });
+
+    it('warns about, then corrects, an interest rate below 1%', async () => {
+      component.showAdvanced = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const rateInput = el.querySelector<HTMLInputElement>('input[name="rate"]')!;
+
+      typeInto(rateInput, '0.5');
+      expect(el.querySelector('.field-error')?.textContent).toContain('at least 1%');
+
+      rateInput.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.rate).toBe(1);
+      expect(el.querySelector('.field-error')).toBeNull();
+    });
   });
 });
