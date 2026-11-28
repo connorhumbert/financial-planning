@@ -3,3 +3,6 @@
 
 # Build output
 dist/
+
+# Dependencies (recreated by `npm install`)
+node_modules/
