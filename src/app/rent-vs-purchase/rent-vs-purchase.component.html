@@ -1,537 +1,320 @@
-<div class="page-layout">
-  <!-- left-side container -->
-  <div class="side-container left-container">
-    <div class="container">
-      <h1>Rent</h1>
-      <form class="form">
-        <div class="form-group">
-          <label for="rentBase">Monthly Rent Payment:</label>
-          <input
-            id="rentBase"
-            type="number"
-            [(ngModel)]="rentBase"
-            name="rentBase"
-            class="input"
-            placeholder="Enter monthly rent"
-            (ngModelChange)="onRentCostChange()"
-          />
-        </div>
+<main class="page">
+  <header class="page-header">
+    <h1 class="page-title">Rent vs. Buy Calculator</h1>
+    <p class="page-subtitle">See how much home your monthly rent could pay for.</p>
+  </header>
 
-        <div class="form-group">
-          <label for="rentUtilities">Utilities (monthly):</label>
-          <input
-            id="rentUtilities"
-            type="number"
-            [(ngModel)]="rentUtilities"
-            name="rentUtilities"
-            class="input"
-            placeholder="Enter monthly utilities"
-            (ngModelChange)="onRentCostChange()"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="rentInsurance">Renter's Insurance (monthly):</label>
-          <input
-            id="rentInsurance"
-            type="number"
-            [(ngModel)]="rentInsurance"
-            name="rentInsurance"
-            class="input"
-            placeholder="Enter monthly insurance"
-            (ngModelChange)="onRentCostChange()"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="rentOther">Other (monthly):</label>
-          <input
-            id="rentOther"
-            type="number"
-            [(ngModel)]="rentOther"
-            name="rentOther"
-            class="input"
-            placeholder="Enter other monthly costs"
-            (ngModelChange)="onRentCostChange()"
-          />
-        </div>
-
-        <div class="form-group">
-          <label for="rentMonthlyPayment"
-            >Total Monthly Cost (no buildup of equity):</label
-          >
-          <input
-            id="rentMonthlyPayment"
-            type="text"
-            [value]="formatNumberWithCommas(rentMonthlyPayment)"
-            class="input"
-            disabled
-          />
-        </div>
-
-        <!-- <button type="button" class="btn" (click)="calculateCompoundInterest()">Calculate</button> -->
-      </form>
+  <!-- Step 1: rent -->
+  <section class="card" aria-labelledby="rentHeading">
+    <div class="card-header">
+      <span class="step-badge" aria-hidden="true">1</span>
+      <div>
+        <h2 class="card-title" id="rentHeading">Your monthly rent</h2>
+        <p class="card-subtitle">Everything you pay each month to rent your home.</p>
+      </div>
     </div>
+
+    <form class="field-grid rent-grid">
+      <div class="field">
+        <label class="field-label" for="rentBase">Rent</label>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="rentBase" name="rentBase" type="number" inputmode="decimal" min="0"
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="rentBase" (ngModelChange)="onRentCostChange()" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="rentUtilities">Utilities</label>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="rentUtilities" name="rentUtilities" type="number" inputmode="decimal" min="0"
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="rentUtilities" (ngModelChange)="onRentCostChange()" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="rentInsurance">Renter's insurance</label>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="rentInsurance" name="rentInsurance" type="number" inputmode="decimal" min="0"
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="rentInsurance" (ngModelChange)="onRentCostChange()" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="rentOther">Other</label>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="rentOther" name="rentOther" type="number" inputmode="decimal" min="0"
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="rentOther" (ngModelChange)="onRentCostChange()" />
+        </div>
+      </div>
+    </form>
+
+    <div class="rent-total">
+      <div>
+        <span class="rent-total-label">Total monthly cost</span>
+        <span class="rent-total-note">Rent builds no equity, so all of it is cost.</span>
+      </div>
+      <output class="rent-total-amount money" id="rentMonthlyPayment" for="rentBase rentUtilities rentInsurance rentOther">
+        {{ formatNumberWithCommas(rentMonthlyPayment) }}
+      </output>
+    </div>
+  </section>
+
+  <!-- Step 2: loan and property assumptions, shared by both scenarios -->
+  <section class="card" aria-labelledby="assumptionsHeading">
+    <div class="card-header">
+      <span class="step-badge" aria-hidden="true">2</span>
+      <div>
+        <h2 class="card-title" id="assumptionsHeading">Loan &amp; property</h2>
+        <p class="card-subtitle">Used for both financing options below.</p>
+      </div>
+    </div>
+
+    <form class="field-grid assumptions-grid">
+      <div class="field">
+        <label class="field-label" for="rate">Interest rate</label>
+        <div class="input-group">
+          <input id="rate" name="rate" type="number" inputmode="decimal" step="0.125"
+            class="input has-suffix" placeholder="6" [min]="minInterestRate"
+            [(ngModel)]="rate" (ngModelChange)="onRentMonthlyPaymentChange($event)" (blur)="onRateBlur()" />
+          <span class="input-affix suffix">%</span>
+        </div>
+        <small class="field-error" *ngIf="rateBelowMinimum; else rateHint">
+          Interest rate must be at least {{ minInterestRate }}%
+        </small>
+        <ng-template #rateHint><small class="field-hint">Minimum {{ minInterestRate }}%</small></ng-template>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="taxBracket">Tax bracket</label>
+        <select id="taxBracket" name="taxBracket" class="input"
+          [(ngModel)]="taxBracket" (change)="onIncrementChange($event)">
+          <option *ngFor="let value of incrementOptions" [value]="value">{{ value }}%</option>
+        </select>
+        <small class="field-hint">Used to estimate mortgage interest tax savings</small>
+      </div>
+
+      <fieldset class="field">
+        <legend class="field-label">Property tax</legend>
+        <div class="dual-input">
+          <div class="input-group">
+            <input id="realEstateTaxPct" name="realEstateTaxPct" type="number" inputmode="decimal" min="0" step="0.05"
+              class="input has-suffix" aria-label="Property tax, percent of purchase price per year"
+              [placeholder]="realEstateTax.mode === 'percent' ? '0' : 'Varies by price'"
+              [ngModel]="activeCostValue(realEstateTax, 'percent')"
+              (ngModelChange)="onCostInput(realEstateTax, 'percent', $event)" />
+            <span class="input-affix suffix">%</span>
+          </div>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="realEstateTaxDollar" name="realEstateTaxDollar" type="number" inputmode="decimal" min="0" step="100"
+              class="input has-prefix" aria-label="Property tax, dollars per year"
+              [placeholder]="realEstateTax.mode === 'dollar' ? '0' : 'Varies by price'"
+              [ngModel]="activeCostValue(realEstateTax, 'dollar')"
+              (ngModelChange)="onCostInput(realEstateTax, 'dollar', $event)" />
+          </div>
+        </div>
+        <small class="field-hint">% of price or $ per year. Enter either one.</small>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend class="field-label">Home insurance</legend>
+        <div class="dual-input">
+          <div class="input-group">
+            <input id="homeOwnerInsPct" name="homeOwnerInsPct" type="number" inputmode="decimal" min="0" step="0.05"
+              class="input has-suffix" aria-label="Home insurance, percent of purchase price per year"
+              [placeholder]="homeOwnerIns.mode === 'percent' ? '0' : 'Varies by price'"
+              [ngModel]="activeCostValue(homeOwnerIns, 'percent')"
+              (ngModelChange)="onCostInput(homeOwnerIns, 'percent', $event)" />
+            <span class="input-affix suffix">%</span>
+          </div>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="homeOwnerInsDollar" name="homeOwnerInsDollar" type="number" inputmode="decimal" min="0" step="100"
+              class="input has-prefix" aria-label="Home insurance, dollars per year"
+              [placeholder]="homeOwnerIns.mode === 'dollar' ? '0' : 'Varies by price'"
+              [ngModel]="activeCostValue(homeOwnerIns, 'dollar')"
+              (ngModelChange)="onCostInput(homeOwnerIns, 'dollar', $event)" />
+          </div>
+        </div>
+        <small class="field-hint">% of price or $ per year. Enter either one.</small>
+      </fieldset>
+
+      <div class="field">
+        <label class="field-label" for="maintenance">Maintenance</label>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="maintenance" name="maintenance" type="number" inputmode="decimal" min="0" step="100"
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="maintenance" (ngModelChange)="onRentMonthlyPaymentChange('')" />
+        </div>
+        <small class="field-hint">Per year</small>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="hoaDues">HOA dues</label>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="hoaDues" name="hoaDues" type="number" inputmode="decimal" min="0" step="100"
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="hoaDues" (ngModelChange)="onRentMonthlyPaymentChange('')" />
+        </div>
+        <small class="field-hint">Per year</small>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="pledgeReturn">Pledge account return</label>
+        <div class="input-group">
+          <input id="pledgeReturn" name="pledgeReturn" type="number" inputmode="decimal" step="0.25"
+            class="input has-suffix" placeholder="0"
+            [(ngModel)]="pledgeReturn" (ngModelChange)="onRentMonthlyPaymentChange('')" />
+          <span class="input-affix suffix">%</span>
+        </div>
+        <small class="field-error" *ngIf="pledgeReturnTooHigh; else pledgeHint">
+          Too high: pledge income would cover all interest, tax and insurance.
+          Use less than {{ maxPledgeReturn | number: "1.0-2" }}%.
+        </small>
+        <ng-template #pledgeHint>
+          <small class="field-hint">100% financing only. Yearly return on 20% of the price.</small>
+        </ng-template>
+      </div>
+    </form>
+  </section>
+
+  <!-- Results -->
+  <div>
+    <h2 class="results-heading">What your rent could buy</h2>
+    <p class="results-subheading">The highest price where owning costs the same as renting each month.</p>
   </div>
 
-  <div class="middle-container">
-    <div class="container">
-      <h1>Purchase Price with 100% Financing & Interest Only Payments</h1>
-      <form class="form">
-        <!-- Always visible -->
-        <div class="form-group">
-          <label for="purchasePrice">Max Purchase Price:</label>
-          <input
-            id="purchasePrice"
-            type="text"
-            [value]="pledgeReturnTooHigh ? 'No maximum' : formatNumberWithCommas(purchasePrice)"
-            class="input"
-            disabled
-          />
+  <div class="results">
+    <!-- 100% financing, interest-only -->
+    <article class="card result-card" aria-labelledby="ioHeading">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" id="ioHeading">100% financing</h3>
+          <p class="card-subtitle">Interest-only loan · no down payment</p>
         </div>
+      </div>
 
-        <!-- Toggle button -->
-        <div
-          class="toggle-advanced"
-          (click)="showAdvanced = !showAdvanced"
-          style="
-            cursor: pointer;
-            color: #007bff;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-          "
-        >
-          <span style="font-size: 18px">➕</span>
-          <span>{{
-            showAdvanced ? "Hide Advanced Options" : "Show Advanced Options"
-          }}</span>
+      <ng-container *ngIf="rentMonthlyPayment > 0; else emptyState">
+        <p class="result-label">Max purchase price</p>
+        <p class="result-price money" id="purchasePrice">
+          {{ pledgeReturnTooHigh ? "No maximum" : formatWholeDollars(purchasePrice) }}
+        </p>
+
+        <dl class="stat-list" *ngIf="!pledgeReturnTooHigh">
+          <div class="stat-row">
+            <dt>Pledge account (39% of price)</dt>
+            <dd id="pledgeAmount">{{ formatWholeDollars(pledgeAmount) }}</dd>
+          </div>
+          <div class="stat-row">
+            <dt>Pledge income per year</dt>
+            <dd id="incomeFromPledge">{{ formatWholeDollars(incomeFromPledge) }}</dd>
+          </div>
+          <div class="stat-row">
+            <dt>Tax savings per year</dt>
+            <dd id="taxSavings">{{ formatWholeDollars(taxSavings) }}</dd>
+          </div>
+        </dl>
+
+        <details class="breakdown" *ngIf="!pledgeReturnTooHigh">
+          <summary>How this adds up to your rent</summary>
+          <table class="breakdown-table">
+            <tbody>
+              <tr *ngFor="let line of interestOnlyBreakdown">
+                <td>
+                  <span class="line-label">{{ line.label }}</span>
+                  <span class="line-detail">{{ line.detail }}</span>
+                </td>
+                <td class="line-amount" [class.is-credit]="line.amount < 0">
+                  {{ formatSignedCurrency(line.amount) }}
+                </td>
+              </tr>
+              <tr class="total-row">
+                <td>Total per year</td>
+                <td class="line-amount">{{ formatSignedCurrency(interestOnlyYearlyTotal) }}</td>
+              </tr>
+              <tr class="grand-total">
+                <td>÷ 12 = per month</td>
+                <td class="line-amount" id="ioMonthlyTotal">{{ formatSignedCurrency(interestOnlyYearlyTotal / 12) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <span class="match-badge" *ngIf="matchesRent(interestOnlyYearlyTotal / 12)">✓ Equals your monthly rent</span>
+        </details>
+      </ng-container>
+    </article>
+
+    <!-- 80% financing, amortizing -->
+    <article class="card result-card" aria-labelledby="amortHeading">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" id="amortHeading">80% financing</h3>
+          <p class="card-subtitle">30-year fixed loan · 20% down payment</p>
         </div>
+      </div>
 
-        <!-- Advanced Options -->
-        <div *ngIf="showAdvanced">
-          <div class="form-group">
-            <label for="rate">Interest Rate (%):</label>
-            <input
-              id="rate"
-              type="number"
-              [(ngModel)]="rate"
-              name="rate"
-              class="input"
-              placeholder="Enter interest rate"
-              [min]="minInterestRate"
-              (ngModelChange)="onRentMonthlyPaymentChange($event)"
-              (blur)="onRateBlur()"
-            />
-            <small class="field-error" *ngIf="rateBelowMinimum">
-              Interest rate must be at least {{ minInterestRate }}%
-            </small>
-          </div>
+      <ng-container *ngIf="rentMonthlyPayment > 0; else emptyState">
+        <p class="result-label">Max purchase price</p>
+        <p class="result-price money" id="downPaymentPurchasePrice">{{ formatWholeDollars(downPaymentPurchasePrice) }}</p>
 
-          <div class="form-group">
-            <label for="taxBracket">Select a Tax Bracket (%):</label>
-            <select
-              id="taxBracket"
-              [(ngModel)]="taxBracket"
-              (change)="onIncrementChange($event)"
-              name="taxBracket"
-              class="input"
-            >
-              <option *ngFor="let value of incrementOptions" [value]="value">
-                {{ value }}
-              </option>
-            </select>
+        <dl class="stat-list">
+          <div class="stat-row">
+            <dt>Down payment (20%)</dt>
+            <dd id="downPayment">{{ formatWholeDollars(downPayment) }}</dd>
           </div>
+          <div class="stat-row">
+            <dt>Loan amount (80%)</dt>
+            <dd id="mortgageAmountDownPayment">{{ formatWholeDollars(mortgageAmountDownPayment) }}</dd>
+          </div>
+          <div class="stat-row">
+            <dt>Monthly principal &amp; interest</dt>
+            <dd id="monthlyPrincipalAndInterest">{{ formatNumberWithCommas(monthlyPrincipalAndInterest) }}</dd>
+          </div>
+          <div class="stat-row">
+            <dt>Tax savings per year</dt>
+            <dd id="downPaymentTaxSavings">{{ formatWholeDollars(downPaymentTaxSavings) }}</dd>
+          </div>
+        </dl>
 
-          <div class="form-group">
-            <label class="label-with-info" for="taxSavings">
-              Tax Savings:
-            </label>
-            <input
-              id="taxSavings"
-              type="text"
-              [value]="formatNumberWithCommas(taxSavings)"
-              class="input"
-              disabled
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="pledgeAmount"
-              >Pledge Amount at 39% (ZERO down payment):</label
-            >
-            <input
-              id="pledgeAmount"
-              type="text"
-              [value]="formatNumberWithCommas(pledgeAmount)"
-              class="input"
-              disabled
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="pledgeReturn"
-              >Pledge Return (% per year, on 20% of purchase price):</label
-            >
-            <label class="affix-input" for="pledgeReturn">
-              <input
-                id="pledgeReturn"
-                type="number"
-                step="0.25"
-                [(ngModel)]="pledgeReturn"
-                (ngModelChange)="onRentMonthlyPaymentChange('')"
-                name="pledgeReturn"
-                class="input has-suffix"
-                placeholder="4"
-              />
-              <span class="affix suffix">%</span>
-            </label>
-            <small class="field-error" *ngIf="pledgeReturnTooHigh">
-              Too high: pledge income would cover all interest, tax and insurance.
-              Use less than {{ maxPledgeReturn | number: "1.0-2" }}%.
-            </small>
-          </div>
-
-          <div class="form-group">
-            <label for="incomeFromPledge">Income From Pledge (per year):</label>
-            <input
-              id="incomeFromPledge"
-              type="text"
-              [value]="formatNumberWithCommas(incomeFromPledge)"
-              class="input"
-              disabled
-            />
-          </div>
-          <fieldset class="form-group cost-group">
-            <legend>Real Estate Tax (per year):</legend>
-            <div class="dual-input">
-              <label class="affix-input" for="ioRealEstateTaxPct">
-                <input
-                  id="ioRealEstateTaxPct"
-                  type="number"
-                  min="0"
-                  step="0.05"
-                  [ngModel]="costPercentDisplay(realEstateTax, purchasePrice)"
-                  (ngModelChange)="onCostInput(realEstateTax, 'percent', $event)"
-                  name="ioRealEstateTaxPct"
-                  class="input has-suffix"
-                  placeholder="1"
-                  aria-label="Real estate tax, percent of purchase price per year"
-                />
-                <span class="affix suffix">%</span>
-              </label>
-              <label class="affix-input" for="ioRealEstateTaxDollar">
-                <span class="affix prefix">$</span>
-                <input
-                  id="ioRealEstateTaxDollar"
-                  type="number"
-                  min="0"
-                  step="100"
-                  [ngModel]="costDollarDisplay(realEstateTax, purchasePrice)"
-                  (ngModelChange)="onCostInput(realEstateTax, 'dollar', $event)"
-                  name="ioRealEstateTaxDollar"
-                  class="input"
-                  placeholder="4000"
-                  aria-label="Real estate tax, dollars per year"
-                />
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset class="form-group cost-group">
-            <legend>Home Owner Insurance (per year):</legend>
-            <div class="dual-input">
-              <label class="affix-input" for="ioHomeOwnerInsPct">
-                <input
-                  id="ioHomeOwnerInsPct"
-                  type="number"
-                  min="0"
-                  step="0.05"
-                  [ngModel]="costPercentDisplay(homeOwnerIns, purchasePrice)"
-                  (ngModelChange)="onCostInput(homeOwnerIns, 'percent', $event)"
-                  name="ioHomeOwnerInsPct"
-                  class="input has-suffix"
-                  placeholder="0.25"
-                  aria-label="Home owner insurance, percent of purchase price per year"
-                />
-                <span class="affix suffix">%</span>
-              </label>
-              <label class="affix-input" for="ioHomeOwnerInsDollar">
-                <span class="affix prefix">$</span>
-                <input
-                  id="ioHomeOwnerInsDollar"
-                  type="number"
-                  min="0"
-                  step="100"
-                  [ngModel]="costDollarDisplay(homeOwnerIns, purchasePrice)"
-                  (ngModelChange)="onCostInput(homeOwnerIns, 'dollar', $event)"
-                  name="ioHomeOwnerInsDollar"
-                  class="input"
-                  placeholder="1200"
-                  aria-label="Home owner insurance, dollars per year"
-                />
-              </label>
-            </div>
-          </fieldset>
-          <div class="form-group">
-            <label for="ioMaintenance">Maintenance ($ per year):</label>
-            <label class="affix-input" for="ioMaintenance">
-              <span class="affix prefix">$</span>
-              <input
-                id="ioMaintenance"
-                type="number"
-                min="0"
-                step="100"
-                [(ngModel)]="maintenance"
-                (ngModelChange)="onRentMonthlyPaymentChange('')"
-                name="ioMaintenance"
-                class="input"
-                placeholder="0"
-              />
-            </label>
-          </div>
-
-          <div class="form-group">
-            <label for="ioHoaDues">HOA Dues ($ per year):</label>
-            <label class="affix-input" for="ioHoaDues">
-              <span class="affix prefix">$</span>
-              <input
-                id="ioHoaDues"
-                type="number"
-                min="0"
-                step="100"
-                [(ngModel)]="hoaDues"
-                (ngModelChange)="onRentMonthlyPaymentChange('')"
-                name="ioHoaDues"
-                class="input"
-                placeholder="0"
-              />
-            </label>
-          </div>
-        </div>
-      </form>
-    </div>
+        <details class="breakdown">
+          <summary>How this adds up to your rent</summary>
+          <table class="breakdown-table">
+            <tbody>
+              <tr *ngFor="let line of amortizedBreakdown">
+                <td>
+                  <span class="line-label">{{ line.label }}</span>
+                  <span class="line-detail">{{ line.detail }}</span>
+                </td>
+                <td class="line-amount" [class.is-credit]="line.amount < 0">
+                  {{ formatSignedCurrency(line.amount) }}
+                </td>
+              </tr>
+              <tr class="total-row grand-total">
+                <td>Total per month</td>
+                <td class="line-amount" id="amortMonthlyTotal">{{ formatSignedCurrency(amortizedMonthlyTotal) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <span class="match-badge" *ngIf="matchesRent(amortizedMonthlyTotal)">✓ Equals your monthly rent</span>
+        </details>
+      </ng-container>
+    </article>
   </div>
 
-  <!-- right side container -->
-  <div class="side-container right-container">
-    <div class="container">
-      <h1>Purchase Price with 80% Financing & Amortizing Payment</h1>
-      <form class="form">
-        <!-- Always visible -->
-        <div class="form-group">
-          <label for="purchasePrice">Max Purchase Price:</label>
-          <input
-            id="downPaymentPurchasePrice"
-            type="text"
-            [value]="formatNumberWithCommas(downPaymentPurchasePrice)"
-            class="input"
-            disabled
-          />
-        </div>
+  <ng-template #emptyState>
+    <p class="empty-state">Enter your rent above to see how much home it could buy.</p>
+  </ng-template>
 
-        <!-- Toggle button -->
-        <div
-          class="toggle-advanced"
-          (click)="showAdvanced = !showAdvanced"
-          style="
-            cursor: pointer;
-            color: #007bff;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-          "
-        >
-          <span style="font-size: 18px">➕</span>
-          <span>{{
-            showAdvanced ? "Hide Advanced Options" : "Show Advanced Options"
-          }}</span>
-        </div>
-
-        <!-- Advanced Options -->
-        <div *ngIf="showAdvanced">
-          <div class="form-group">
-            <label for="rate">Interest Rate (%):</label>
-            <input
-              id="rate"
-              type="number"
-              [(ngModel)]="rate"
-              name="rate"
-              class="input"
-              placeholder="Enter interest rate"
-              [min]="minInterestRate"
-              (ngModelChange)="onRentMonthlyPaymentChange($event)"
-              (blur)="onRateBlur()"
-            />
-            <small class="field-error" *ngIf="rateBelowMinimum">
-              Interest rate must be at least {{ minInterestRate }}%
-            </small>
-          </div>
-
-          <div class="form-group">
-            <label for="taxBracket">Select a Tax Bracket (%):</label>
-            <select
-              id="taxBracket"
-              [(ngModel)]="taxBracket"
-              (change)="onIncrementChange($event)"
-              name="taxBracket"
-              class="input"
-            >
-              <option *ngFor="let value of incrementOptions" [value]="value">
-                {{ value }}
-              </option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="label-with-info" for="downPaymentTaxSavings">
-              Tax Savings:
-            </label>
-            <input
-              id="downPaymentTaxSavings"
-              type="text"
-              [value]="formatNumberWithCommas(downPaymentTaxSavings)"
-              class="input"
-              disabled
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="downPayment">Down Payment at 20%:</label>
-            <input
-              id="downPayment"
-              type="text"
-              [value]="formatNumberWithCommas(downPayment)"
-              class="input"
-              disabled
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="mortgageAmountDownPayment"
-              >Mortgage Amount at 80% Financing:</label
-            >
-            <input
-              id="mortgageAmountDownPayment"
-              type="text"
-              [value]="formatNumberWithCommas(mortgageAmountDownPayment)"
-              class="input"
-              disabled
-            />
-          </div>
-
-          <fieldset class="form-group cost-group">
-            <legend>Real Estate Tax (per year):</legend>
-            <div class="dual-input">
-              <label class="affix-input" for="amortRealEstateTaxPct">
-                <input
-                  id="amortRealEstateTaxPct"
-                  type="number"
-                  min="0"
-                  step="0.05"
-                  [ngModel]="costPercentDisplay(realEstateTax, downPaymentPurchasePrice)"
-                  (ngModelChange)="onCostInput(realEstateTax, 'percent', $event)"
-                  name="amortRealEstateTaxPct"
-                  class="input has-suffix"
-                  placeholder="1"
-                  aria-label="Real estate tax, percent of purchase price per year"
-                />
-                <span class="affix suffix">%</span>
-              </label>
-              <label class="affix-input" for="amortRealEstateTaxDollar">
-                <span class="affix prefix">$</span>
-                <input
-                  id="amortRealEstateTaxDollar"
-                  type="number"
-                  min="0"
-                  step="100"
-                  [ngModel]="costDollarDisplay(realEstateTax, downPaymentPurchasePrice)"
-                  (ngModelChange)="onCostInput(realEstateTax, 'dollar', $event)"
-                  name="amortRealEstateTaxDollar"
-                  class="input"
-                  placeholder="4000"
-                  aria-label="Real estate tax, dollars per year"
-                />
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset class="form-group cost-group">
-            <legend>Home Owner Insurance (per year):</legend>
-            <div class="dual-input">
-              <label class="affix-input" for="amortHomeOwnerInsPct">
-                <input
-                  id="amortHomeOwnerInsPct"
-                  type="number"
-                  min="0"
-                  step="0.05"
-                  [ngModel]="costPercentDisplay(homeOwnerIns, downPaymentPurchasePrice)"
-                  (ngModelChange)="onCostInput(homeOwnerIns, 'percent', $event)"
-                  name="amortHomeOwnerInsPct"
-                  class="input has-suffix"
-                  placeholder="0.25"
-                  aria-label="Home owner insurance, percent of purchase price per year"
-                />
-                <span class="affix suffix">%</span>
-              </label>
-              <label class="affix-input" for="amortHomeOwnerInsDollar">
-                <span class="affix prefix">$</span>
-                <input
-                  id="amortHomeOwnerInsDollar"
-                  type="number"
-                  min="0"
-                  step="100"
-                  [ngModel]="costDollarDisplay(homeOwnerIns, downPaymentPurchasePrice)"
-                  (ngModelChange)="onCostInput(homeOwnerIns, 'dollar', $event)"
-                  name="amortHomeOwnerInsDollar"
-                  class="input"
-                  placeholder="1200"
-                  aria-label="Home owner insurance, dollars per year"
-                />
-              </label>
-            </div>
-          </fieldset>
-          <div class="form-group">
-            <label for="amortMaintenance">Maintenance ($ per year):</label>
-            <label class="affix-input" for="amortMaintenance">
-              <span class="affix prefix">$</span>
-              <input
-                id="amortMaintenance"
-                type="number"
-                min="0"
-                step="100"
-                [(ngModel)]="maintenance"
-                (ngModelChange)="onRentMonthlyPaymentChange('')"
-                name="amortMaintenance"
-                class="input"
-                placeholder="0"
-              />
-            </label>
-          </div>
-
-          <div class="form-group">
-            <label for="amortHoaDues">HOA Dues ($ per year):</label>
-            <label class="affix-input" for="amortHoaDues">
-              <span class="affix prefix">$</span>
-              <input
-                id="amortHoaDues"
-                type="number"
-                min="0"
-                step="100"
-                [(ngModel)]="hoaDues"
-                (ngModelChange)="onRentMonthlyPaymentChange('')"
-                name="amortHoaDues"
-                class="input"
-                placeholder="0"
-              />
-            </label>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-  <div class="disclaimer">
+  <footer class="disclaimer">
     This tool is for illustrative purposes only and does not constitute financial advice.
-  </div>
-</div>
-
+  </footer>
+</main>

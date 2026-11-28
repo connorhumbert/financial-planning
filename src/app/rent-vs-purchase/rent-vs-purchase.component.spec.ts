@@ -602,12 +602,52 @@ describe('RentVsPurchaseComponent', () => {
     });
   });
 
+  describe('breakdowns ("How this adds up to your rent")', () => {
+    beforeEach(() => {
+      component.maintenance = 3000;
+      component.hoaDues = 2400;
+      setRent(4000);
+    });
+
+    it('100% financing: yearly lines total 12 × rent', () => {
+      expectWithin(component.interestOnlyYearlyTotal / 12, 4000, 0.05);
+      expect(component.interestOnlyBreakdown.map(line => line.label)).toEqual([
+        'Interest', 'Property tax', 'Home insurance', 'Maintenance', 'HOA dues', 'Tax savings', 'Pledge income',
+      ]);
+    });
+
+    it('80% financing: monthly lines total the rent', () => {
+      expectWithin(component.amortizedMonthlyTotal, 4000, 0.05);
+      const pAndI = component.amortizedBreakdown.find(line => line.label === 'Principal & interest')!;
+      expectWithin(pAndI.amount, monthlyPayment(component.mortgageAmountDownPayment, 6), 0.001);
+      expectWithin(component.monthlyPrincipalAndInterest, pAndI.amount, 0.001);
+    });
+
+    it('shows savings and income as negative amounts', () => {
+      const credits = component.interestOnlyBreakdown.filter(line => line.amount < 0).map(line => line.label);
+
+      expect(credits).toEqual(['Tax savings', 'Pledge income']);
+    });
+
+    it('leaves out $0 optional lines', () => {
+      component.maintenance = null;
+      component.hoaDues = null;
+      component.onRentMonthlyPaymentChange('');
+
+      expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('HOA dues');
+      expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('Maintenance');
+    });
+  });
+
   describe('page', () => {
     function typeInto(input: HTMLInputElement, value: string): void {
       input.value = value;
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     }
+
+    const text = (selector: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
 
     it('shows the rent total as the user types', async () => {
       await fixture.whenStable();
@@ -616,11 +656,52 @@ describe('RentVsPurchaseComponent', () => {
       typeInto(el.querySelector<HTMLInputElement>('#rentBase')!, '3000');
       typeInto(el.querySelector<HTMLInputElement>('#rentUtilities')!, '200');
 
-      expect(el.querySelector<HTMLInputElement>('#rentMonthlyPayment')!.value).toBe('$3,200.00');
+      expect(text('#rentMonthlyPayment')).toBe('$3,200.00');
+    });
+
+    it('shows an empty state until rent is entered', () => {
+      expect(text('.results')).toContain('Enter your rent above');
+      expect(text('#purchasePrice')).toBeUndefined();
+
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(text('#purchasePrice')).toBe('$953,488');
+      expect(text('#downPaymentPurchasePrice')).toBe('$862,427');
+    });
+
+    it('shows both breakdowns equal to the rent', () => {
+      component.maintenance = 3000;
+      component.hoaDues = 2400;
+      setRent(4000);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(el.querySelectorAll('.match-badge').length).toBe(2);
+      expect(text('#amortMonthlyTotal')).toBe(component.formatSignedCurrency(component.amortizedMonthlyTotal));
+      expect(el.querySelectorAll('.breakdown-table tr').length).toBeGreaterThan(10);
+    });
+
+    it('shows "Varies by price" in the % / $ box that was not typed in', async () => {
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const pct = el.querySelector<HTMLInputElement>('#realEstateTaxPct')!;
+      const dollar = el.querySelector<HTMLInputElement>('#realEstateTaxDollar')!;
+
+      expect(pct.value).toBe('1');
+      expect(dollar.value).toBe('');
+      expect(dollar.placeholder).toBe('Varies by price');
+
+      typeInto(dollar, '5000');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.realEstateTax).toEqual({ mode: 'dollar', value: 5000 });
+      expect(pct.value).toBe('');
+      expect(pct.placeholder).toBe('Varies by price');
     });
 
     it('shows "No maximum" and a warning when the pledge return is too high', async () => {
-      component.showAdvanced = true;
       setRent(4000);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -628,16 +709,14 @@ describe('RentVsPurchaseComponent', () => {
 
       typeInto(el.querySelector<HTMLInputElement>('#pledgeReturn')!, '40');
 
-      expect(el.querySelector<HTMLInputElement>('#purchasePrice')!.value).toBe('No maximum');
+      expect(text('#purchasePrice')).toBe('No maximum');
       expect(el.textContent).toContain('Use less than 36.25%');
     });
 
     it('warns about, then corrects, an interest rate below 1%', async () => {
-      component.showAdvanced = true;
-      fixture.detectChanges();
       await fixture.whenStable();
       const el: HTMLElement = fixture.nativeElement;
-      const rateInput = el.querySelector<HTMLInputElement>('input[name="rate"]')!;
+      const rateInput = el.querySelector<HTMLInputElement>('#rate')!;
 
       typeInto(rateInput, '0.5');
       expect(el.querySelector('.field-error')?.textContent).toContain('at least 1%');

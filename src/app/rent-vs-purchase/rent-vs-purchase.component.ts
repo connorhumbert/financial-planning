@@ -23,6 +23,15 @@ interface CostInput {
   value: number | null; // % of purchase price per year, or $ per year
 }
 
+// One line of a "How this adds up to your rent" breakdown (display only).
+export interface BreakdownLine {
+  label: string;
+  detail: string;
+  amount: number; // negative for savings and income
+}
+
+const LOAN_TERM_YEARS = 30;
+
 @Component({
   selector: 'app-rent-vs-purchase',
   standalone: true,
@@ -69,9 +78,13 @@ export class RentVsPurchaseComponent implements OnInit {
   downPaymentPurchasePrice: number = 0;
   downPaymentTaxSavings: number = 0;
   mortgageAmountDownPayment: number = 0;
+  monthlyPrincipalAndInterest: number = 0; // 80% column's bank payment
 
-
-  showAdvanced = false;
+  // "How this adds up to your rent" breakdowns, rebuilt on every recalculation
+  interestOnlyBreakdown: BreakdownLine[] = []; // yearly amounts
+  interestOnlyYearlyTotal = 0;
+  amortizedBreakdown: BreakdownLine[] = [];    // monthly amounts
+  amortizedMonthlyTotal = 0;
 
   taxBracket: number = 30; // Default selection
   incrementOptions: number[] = [];
@@ -123,6 +136,29 @@ export class RentVsPurchaseComponent implements OnInit {
     return cost.mode === 'dollar' ? Number(cost.value) || 0 : 0;
   }
 
+  // Headline numbers: whole dollars, e.g. "$953,488"
+  formatWholeDollars(value: number | undefined | null): string {
+    if (value == null) return '';
+    return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  }
+
+  // Breakdown amounts: cents, with a true minus sign for savings and income
+  formatSignedCurrency(value: number): string {
+    const formatted = this.formatNumberWithCommas(Math.abs(value));
+    return value < 0 ? `−${formatted}` : formatted;
+  }
+
+  // Whether a breakdown total matches the rent (to the cent, after rounding)
+  matchesRent(monthlyTotal: number): boolean {
+    return Math.abs(monthlyTotal - this.rentMonthlyPayment) < 0.5;
+  }
+
+  // Shared % / $ inputs: only the box the user typed in last shows a value. The
+  // other is blank ("Varies by price"), since each scenario has its own price.
+  activeCostValue(cost: CostInput, mode: CostInput['mode']): number | null {
+    return cost.mode === mode ? cost.value : null;
+  }
+
   formatNumberWithCommas(value: number | undefined | null): string {
     if (value == null) return '';
     return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
@@ -162,7 +198,7 @@ export class RentVsPurchaseComponent implements OnInit {
     this.downPaymentPurchasePrice = this.calculateAmortizedMaxPurchasePrice({
       monthlyBudget: this.rentMonthlyPayment,
       interestRateAnnual: rate * 100,
-      loanTermYears: 30,
+      loanTermYears: LOAN_TERM_YEARS,
       downPaymentPercent: 20,
       propertyTaxRateAnnual: this.costRatePercent(this.realEstateTax),
       insuranceRateAnnual: this.costRatePercent(this.homeOwnerIns),
@@ -176,6 +212,72 @@ export class RentVsPurchaseComponent implements OnInit {
     this.mortgageAmountDownPayment = Math.round(this.downPaymentPurchasePrice * .80);  // set .8 to a const
     this.downPayment = Math.round(this.downPaymentPurchasePrice * .20);
     this.downPaymentTaxSavings = Math.round(Math.min(this.mortgageAmountDownPayment, MAX_DEDUCTIBLE_MORTGAGE) * rate * bracket);
+    this.monthlyPrincipalAndInterest =
+      this.amortizedMonthlyPayment(this.mortgageAmountDownPayment, rate * 100, LOAN_TERM_YEARS);
+
+    this.buildBreakdowns(rate, bracket, pledgeReturn);
+  }
+
+  // Line items for each scenario's "How this adds up to your rent" table, using the
+  // numbers shown on the page. Display only: the prices above are already solved.
+  private buildBreakdowns(rate: number, bracket: number, pledgeReturn: number): void {
+    const pct = (v: number) => `${Number((v * 100).toFixed(2))}%`;
+    const yearlyCost = (cost: CostInput, price: number) =>
+      cost.mode === 'percent' ? ((Number(cost.value) || 0) / 100) * price : Number(cost.value) || 0;
+    const shareOfPrice = (amount: number, price: number) => (price > 0 ? pct(amount / price) : '');
+    const maintenance = Number(this.maintenance) || 0;
+    const hoa = Number(this.hoaDues) || 0;
+
+    // 100% financing: yearly lines, total ÷ 12 = monthly
+    const P = this.purchasePrice;
+    const ioTax = yearlyCost(this.realEstateTax, P);
+    const ioIns = yearlyCost(this.homeOwnerIns, P);
+    this.interestOnlyBreakdown = [
+      { label: 'Interest', detail: `${this.formatWholeDollars(P)} × ${pct(rate)}`, amount: P * rate },
+      { label: 'Property tax', detail: `${shareOfPrice(ioTax, P)} of price`, amount: ioTax },
+      { label: 'Home insurance', detail: `${shareOfPrice(ioIns, P)} of price`, amount: ioIns },
+      { label: 'Maintenance', detail: 'per year', amount: maintenance },
+      { label: 'HOA dues', detail: 'per year', amount: hoa },
+      {
+        label: 'Tax savings',
+        detail: `${this.formatWholeDollars(Math.min(P, MAX_DEDUCTIBLE_MORTGAGE))} × ${pct(rate)} × ${pct(bracket)}`,
+        amount: -this.taxSavings,
+      },
+      { label: 'Pledge income', detail: `20% of price × ${pct(pledgeReturn)}`, amount: -this.incomeFromPledge },
+    ].filter(line => line.label === 'Interest' || line.amount !== 0);
+    this.interestOnlyYearlyTotal = this.interestOnlyBreakdown.reduce((sum, line) => sum + line.amount, 0);
+
+    // 80% financing: monthly lines
+    const Q = this.downPaymentPurchasePrice;
+    const L = this.mortgageAmountDownPayment;
+    const amortTax = yearlyCost(this.realEstateTax, Q);
+    const amortIns = yearlyCost(this.homeOwnerIns, Q);
+    this.amortizedBreakdown = [
+      {
+        label: 'Principal & interest',
+        detail: `${this.formatWholeDollars(L)} at ${pct(rate)}, ${LOAN_TERM_YEARS} yrs`,
+        amount: this.monthlyPrincipalAndInterest,
+      },
+      { label: 'Property tax', detail: `${shareOfPrice(amortTax, Q)} of price ÷ 12`, amount: amortTax / 12 },
+      { label: 'Home insurance', detail: `${shareOfPrice(amortIns, Q)} of price ÷ 12`, amount: amortIns / 12 },
+      { label: 'Maintenance', detail: 'per year ÷ 12', amount: maintenance / 12 },
+      { label: 'HOA dues', detail: 'per year ÷ 12', amount: hoa / 12 },
+      {
+        label: 'Tax savings',
+        detail: `${this.formatWholeDollars(Math.min(L, MAX_DEDUCTIBLE_MORTGAGE))} × ${pct(rate)} × ${pct(bracket)} ÷ 12`,
+        amount: -this.downPaymentTaxSavings / 12,
+      },
+    ].filter(line => line.label === 'Principal & interest' || line.amount !== 0);
+    this.amortizedMonthlyTotal = this.amortizedBreakdown.reduce((sum, line) => sum + line.amount, 0);
+  }
+
+  // Standard fixed-rate loan payment per month.
+  private amortizedMonthlyPayment(loan: number, annualRatePercent: number, years: number): number {
+    const monthlyRate = annualRatePercent / 100 / 12;
+    const totalMonths = years * 12;
+    return monthlyRate === 0
+      ? loan / totalMonths
+      : loan * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths)));
   }
 
   // Maintenance and HOA dues are both entered per year; returns their yearly total.
@@ -249,18 +351,12 @@ export class RentVsPurchaseComponent implements OnInit {
     let lower = 0;
     let upper = 10_000_000;
 
-    const totalMonths = loanTermYears * 12;
-    const monthlyRate = interestRateAnnual / 100 / 12;
-    const amortizedPayment = (loan: number): number =>
-      monthlyRate === 0
-        ? loan / totalMonths
-        : loan * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths)));
 
     for (let i = 0; i < maxIterations; i++) {
       const guess = (lower + upper) / 2;
       const loanAmount = guess * (1 - downPaymentPercent / 100);
 
-      const monthlyLoanPayment = amortizedPayment(loanAmount);
+      const monthlyLoanPayment = this.amortizedMonthlyPayment(loanAmount, interestRateAnnual, loanTermYears);
       const monthlyPropertyTax = (propertyTaxRateAnnual / 100 / 12) * guess;
       const monthlyInsurance = (insuranceRateAnnual / 100 / 12) * guess;
       const monthlyFixedCosts = fixedAnnualCosts / 12;
