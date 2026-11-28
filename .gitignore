@@ -1,0 +1,5 @@
+# Angular CLI build cache
+.angular/
+
+# Build output
+dist/
