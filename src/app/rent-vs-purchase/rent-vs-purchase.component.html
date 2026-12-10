@@ -247,7 +247,23 @@
     </div>
   </ng-template>
 
-  <div class="results">
+  <!-- Rent tab only: fixed costs alone use up the rent, so no price fits -->
+  <ng-template #fixedCostsNotice>
+    <section class="card" id="fixedCostsNotice" role="status">
+      <p class="empty-state">
+        <strong>No price fits this rent.</strong>
+        Costs that don't depend on the price already add up to
+        {{ formatPrice(fixedCostsPerYear) }}/yr ({{ formatNumberWithCommas(fixedCostsPerYear / 12) }}/mo),
+        which uses up your whole {{ formatNumberWithCommas(rentMonthlyPayment) }} rent:
+        <ng-container *ngFor="let item of fixedCostItems; let last = last">
+          {{ item.label }} {{ formatPrice(item.amount) }}{{ last ? '.' : ' ·' }}
+        </ng-container>
+        Lower these in Loan &amp; property to see a price.
+      </p>
+    </section>
+  </ng-template>
+
+  <div class="results" *ngIf="!showFixedCostsNotice; else fixedCostsNotice">
     <!-- 100% financing, interest-only -->
     <article class="card result-card" aria-labelledby="ioHeading">
       <div class="card-header">

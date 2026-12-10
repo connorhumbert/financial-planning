@@ -626,20 +626,27 @@ describe('RentVsPurchaseComponent', () => {
 
     it('80% financing: P&I line is the monthly payment × 12', () => {
       const pAndI = component.amortizedBreakdown.find(line => line.label === 'Principal & interest')!;
-      expectWithin(pAndI.amount, monthlyPayment(component.mortgageAmountDownPayment, 6) * 12, 0.001);
-      expectWithin(component.monthlyPrincipalAndInterest, pAndI.amount / 12, 0.001);
+      expect(pAndI.amount).toBe(component.monthlyPrincipalAndInterest * 12);
+      expectWithin(
+        component.monthlyPrincipalAndInterest,
+        monthlyPayment(component.downPaymentPurchasePriceExact * 0.8, 6),
+        0.000001
+      );
       expect(pAndI.detail).toContain(`${component.formatNumberWithCommas(component.monthlyPrincipalAndInterest)}/mo × 12`);
     });
 
     it('80% financing: other lines are yearly amounts', () => {
       const amount = (label: string) => component.amortizedBreakdown.find(line => line.label === label)!.amount;
-      const price = component.downPaymentPurchasePrice;
+      const price = component.downPaymentPurchasePriceExact;
+      const loan = price * 0.8;
 
-      expectWithin(amount('Property tax'), price * 0.01, 0.001);
-      expectWithin(amount('Home insurance'), price * 0.0025, 0.001);
+      expectWithin(amount('Property tax'), price * 0.01, 0.000001);
+      expectWithin(amount('Home insurance'), price * 0.0025, 0.000001);
       expect(amount('Maintenance')).toBe(3000);
       expect(amount('HOA dues')).toBe(2400);
-      expect(amount('Tax savings')).toBe(-component.downPaymentTaxSavings);
+      expectWithin(amount('Tax savings'), -(loan * 0.06 * 0.3), 0.000001);
+      // ...which the whole-dollar Tax savings figure above the breakdown rounds
+      expectWithin(component.downPaymentTaxSavings, loan * 0.06 * 0.3, 1);
     });
 
     it('80% financing: tax savings is the only negative line', () => {
@@ -661,6 +668,83 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('HOA dues');
       expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('Maintenance');
+    });
+  });
+
+  describe('breakdown totals are exact (no rounding drift)', () => {
+    const money = (v: number) => component.formatSignedCurrency(v);
+
+    const inputSets: { name: string; apply: () => void }[] = [
+      { name: 'defaults', apply: () => {} },
+      { name: 'maintenance + HOA', apply: () => { component.maintenance = 3000; component.hoaDues = 2400; } },
+      {
+        name: 'costs entered in $',
+        apply: () => {
+          component.realEstateTax = { mode: 'dollar', value: 7000 };
+          component.homeOwnerIns = { mode: 'dollar', value: 1800 };
+          component.maintenance = 5000;
+          component.hoaDues = 4200;
+        },
+      },
+      { name: '15% bracket, 6.875% rate', apply: () => { component.taxBracket = 15; component.rate = 6.875; } },
+    ];
+
+    for (const inputs of inputSets) {
+      for (const rent of [2500, 3333, 4000, 7777.77, 10_000]) {
+        it(`totals exactly 12 × $${rent} rent on both sides (${inputs.name})`, () => {
+          inputs.apply();
+          setRent(rent);
+
+          expect(money(component.interestOnlyYearlyTotal)).toBe(money(rent * 12));
+          expect(money(component.ioMonthlyCost)).toBe(money(rent));
+          expect(money(component.amortizedYearlyTotal)).toBe(money(rent * 12));
+          expect(money(component.amortMonthlyCost)).toBe(money(rent));
+        });
+      }
+    }
+
+    it('keeps the headline price and summary figures in whole dollars', () => {
+      component.taxBracket = 30;
+      setRent(4000);
+
+      expect(component.purchasePrice).toBe(953_488);
+      expect(component.downPaymentPurchasePrice).toBe(862_427);
+      expect(component.purchasePriceExact).toBeCloseTo(953_488.37, 2);
+      expect(component.downPaymentPurchasePriceExact).toBeCloseTo(862_427.53, 2);
+      for (const figure of [component.taxSavings, component.incomeFromPledge, component.pledgeAmount,
+        component.downPayment, component.mortgageAmountDownPayment, component.downPaymentTaxSavings]) {
+        expect(Number.isInteger(figure)).withContext(`${figure}`).toBeTrue();
+      }
+    });
+
+    it('builds each line from the unrounded price shown in its note', () => {
+      component.taxBracket = 30;
+      setRent(4000);
+      const interest = component.interestOnlyBreakdown.find(line => line.label === 'Interest')!;
+      const pledge = component.interestOnlyBreakdown.find(line => line.label === 'Pledge income')!;
+
+      expect(interest.detail).toBe('$953,488.37 × 6%');
+      expectWithin(interest.amount, component.purchasePriceExact * 0.06, 0.000001);
+      expectWithin(pledge.amount, -component.purchasePriceExact * 0.2 * 0.04, 0.000001);
+      // The $750k tax deduction cap shows without cents
+      expect(component.interestOnlyBreakdown.find(line => line.label === 'Tax savings')!.detail)
+        .toBe('$750,000 × 6% × 30%');
+    });
+
+    it('shows whole entered prices without cents on the price tab', () => {
+      component.setMode('price');
+      component.homePrice = 500_000;
+      component.recalculate();
+
+      expect(component.interestOnlyBreakdown[0].detail).toBe('$500,000 × 6%');
+      expect(component.amortizedBreakdown[0].detail).toContain('$400,000 at 6%, 30 yrs');
+    });
+
+    it('formats prices with cents only when there are any', () => {
+      expect(component.formatPrice(953_488.37)).toBe('$953,488.37');
+      expect(component.formatPrice(750_000)).toBe('$750,000');
+      expect(component.formatPrice(500_000.004)).toBe('$500,000');
+      expect(component.formatPrice(689_942.4)).toBe('$689,942.40');
     });
   });
 
@@ -720,6 +804,20 @@ describe('RentVsPurchaseComponent', () => {
       expect(totalLabels(tables[0])).toEqual(['Total per year', '÷ 12 = per month']);
       expect(totalLabels(tables[1])).toEqual(['Total per year', '÷ 12 = per month']);
       expect(text('#amortYearlyTotal')).toBe(component.formatSignedCurrency(component.amortizedYearlyTotal));
+    });
+
+    it('shows both breakdowns totalling exactly $48,000.00 / $4,000.00 for $4,000 rent', () => {
+      component.maintenance = 3000;
+      component.hoaDues = 2400;
+      setRent(4000);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const yearlyTotals = Array.from(el.querySelectorAll('.breakdown-table .total-row .line-amount'))
+        .map(td => td.textContent?.trim());
+
+      expect(yearlyTotals).toEqual(['$48,000.00', '$48,000.00']);
+      expect(text('#ioMonthlyTotal')).toBe('$4,000.00');
+      expect(text('#amortMonthlyTotal')).toBe('$4,000.00');
     });
 
     it('shows "Varies by price" in the % / $ box that was not typed in', async () => {
@@ -985,6 +1083,103 @@ describe('RentVsPurchaseComponent', () => {
         expect(text('#purchasePrice')).toBe('$953,488');
         expect(text('#downPaymentPurchasePrice')).toBe('$862,427');
       });
+    });
+  });
+
+  describe('very high rent (no $10M ceiling on the 80% price)', () => {
+    const money = (v: number) => component.formatSignedCurrency(v);
+
+    for (const rent of [60_000, 250_000]) {
+      it(`finds the full 80% price and exact totals for $${rent}/mo rent`, () => {
+        setRent(rent);
+
+        expect(component.downPaymentPurchasePrice).toBeGreaterThan(10_000_000);
+        expect(Number.isFinite(component.downPaymentPurchasePrice)).toBeTrue();
+        expect(money(component.amortizedYearlyTotal)).toBe(money(rent * 12));
+        expect(money(component.amortMonthlyCost)).toBe(money(rent));
+        expect(money(component.ioMonthlyCost)).toBe(money(rent));
+        expect(component.matchesRent(component.amortMonthlyCost)).toBeTrue();
+      });
+    }
+
+    it('leaves everyday results unchanged', () => {
+      setRent(4000);
+
+      expect(component.downPaymentPurchasePrice).toBe(862_427);
+    });
+  });
+
+  describe('fixed costs that use up the whole rent', () => {
+    const text = (selector: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('flags property tax in $ that is more than the rent, and lists what adds up', () => {
+      component.realEstateTax = { mode: 'dollar', value: 60_000 };
+      component.maintenance = 3000;
+      setRent(4000);
+
+      expect(component.fixedCostsExceedRent).toBeTrue();
+      expect(component.showFixedCostsNotice).toBeTrue();
+      expect(component.fixedCostsPerYear).toBe(63_000);
+      expect(component.fixedCostItems).toEqual([
+        { label: 'Property tax', amount: 60_000 },
+        { label: 'Maintenance', amount: 3000 },
+      ]);
+    });
+
+    it('flags fixed costs exactly equal to the rent', () => {
+      component.hoaDues = 48_000;
+      setRent(4000);
+
+      expect(component.showFixedCostsNotice).toBeTrue();
+    });
+
+    it('does not flag fixed costs just under the rent, and finds a price', () => {
+      component.hoaDues = 47_999;
+      setRent(4000);
+
+      expect(component.showFixedCostsNotice).toBeFalse();
+      expect(component.purchasePrice).toBeGreaterThan(0);
+      expect(component.downPaymentPurchasePriceExact).toBeGreaterThan(0);
+    });
+
+    it('does not flag anything before rent is entered', () => {
+      component.hoaDues = 10_000;
+      setRent(0);
+
+      expect(component.showFixedCostsNotice).toBeFalse();
+    });
+
+    it('never shows the notice on the price tab', () => {
+      component.realEstateTax = { mode: 'dollar', value: 60_000 };
+      setRent(4000);
+      component.setMode('price');
+      component.homePrice = 500_000;
+      component.recalculate();
+
+      expect(component.showFixedCostsNotice).toBeFalse();
+    });
+
+    it('shows one notice in place of the results, then brings them back once fixed', () => {
+      component.realEstateTax = { mode: 'dollar', value: 60_000 };
+      component.maintenance = 3000;
+      setRent(4000);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(text('#fixedCostsNotice')).toBe(
+        "No price fits this rent. Costs that don't depend on the price already add up to $63,000/yr " +
+        '($5,250.00/mo), which uses up your whole $4,000.00 rent: Property tax $60,000 · Maintenance $3,000. ' +
+        'Lower these in Loan & property to see a price.'
+      );
+      expect(el.querySelector('.result-price')).toBeNull();
+      expect(el.querySelector('.breakdown')).toBeNull();
+
+      component.onCostInput(component.realEstateTax, 'percent', 1);
+      fixture.detectChanges();
+
+      expect(el.querySelector('#fixedCostsNotice')).toBeNull();
+      expect(el.querySelectorAll('.result-price').length).toBe(2);
     });
   });
 });

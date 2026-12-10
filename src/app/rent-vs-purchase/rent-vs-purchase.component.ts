@@ -77,6 +77,12 @@ export class RentVsPurchaseComponent implements OnInit {
   // Highest pledge return (%) that still gives a maximum price at current settings
   maxPledgeReturn = 0;
 
+  // Rent tab: true when costs that don't depend on the price (tax and insurance
+  // entered in $, maintenance, HOA) already reach the rent, so no price fits.
+  fixedCostsExceedRent = false;
+  fixedCostsPerYear = 0;
+  fixedCostItems: { label: string; amount: number }[] = []; // nonzero items, $ per year
+
   rentPurchasePrice: number = 0;
   rentMonthlyPayment: number = 0; // total of the rent cost fields below; drives all calculations
 
@@ -87,6 +93,10 @@ export class RentVsPurchaseComponent implements OnInit {
   rentOther: number | null = null;
 
   downPaymentPurchasePrice: number = 0;
+  // Unrounded prices (headline prices above are whole dollars). The breakdowns use
+  // these so each one totals exactly 12 × rent instead of drifting by a few cents.
+  purchasePriceExact = 0;
+  downPaymentPurchasePriceExact = 0;
   downPaymentTaxSavings: number = 0;
   mortgageAmountDownPayment: number = 0;
   monthlyPrincipalAndInterest: number = 0; // 80% column's bank payment
@@ -143,6 +153,11 @@ export class RentVsPurchaseComponent implements OnInit {
     return this.amortizedMonthlyTotal;
   }
 
+  // The price tab never shows this: there, any price simply has a cost.
+  get showFixedCostsNotice(): boolean {
+    return this.mode === 'rent' && this.fixedCostsExceedRent;
+  }
+
   get breakdownSummary(): string {
     return this.mode === 'rent' ? 'How this adds up to your rent' : 'How this is calculated';
   }
@@ -152,8 +167,8 @@ export class RentVsPurchaseComponent implements OnInit {
   calculateFromPrice(): void {
     const price = Math.max(Number(this.homePrice) || 0, 0);
     this.pledgeReturnTooHigh = false;
-    this.purchasePrice = price;
-    this.downPaymentPurchasePrice = price;
+    this.purchasePrice = this.purchasePriceExact = price;
+    this.downPaymentPurchasePrice = this.downPaymentPurchasePriceExact = price;
     this.setScenarioStats(
       this.effectiveRate() / 100,
       this.taxBracket / 100,
@@ -203,6 +218,13 @@ export class RentVsPurchaseComponent implements OnInit {
     return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   }
 
+  // Prices in breakdown notes: cents only when there are any, e.g. "$953,488.37"
+  // but "$750,000". Rounded to the cent first so "$500,000.004" shows "$500,000".
+  formatPrice(value: number): string {
+    const cents = Math.round(value * 100);
+    return cents % 100 === 0 ? this.formatWholeDollars(cents / 100) : this.formatNumberWithCommas(cents / 100);
+  }
+
   // Breakdown amounts: cents, with a true minus sign for savings and income
   formatSignedCurrency(value: number): string {
     const formatted = this.formatNumberWithCommas(Math.abs(value));
@@ -248,12 +270,20 @@ export class RentVsPurchaseComponent implements OnInit {
     const fixedCosts = this.costFixedDollars(this.realEstateTax)
       + this.costFixedDollars(this.homeOwnerIns)
       + this.yearlyMaintenanceAndHoa(this.maintenance, this.hoaDues);
-    this.purchasePrice = this.pledgeReturnTooHigh ? 0 : Math.round(
-      this.maxInterestOnlyPrice(annualBudget - fixedCosts, costPerDollar, rate * bracket)
-    );
+    this.fixedCostsPerYear = fixedCosts;
+    this.fixedCostsExceedRent = this.rentMonthlyPayment > 0 && fixedCosts >= annualBudget;
+    this.fixedCostItems = [
+      { label: 'Property tax', amount: this.costFixedDollars(this.realEstateTax) },
+      { label: 'Home insurance', amount: this.costFixedDollars(this.homeOwnerIns) },
+      { label: 'Maintenance', amount: Number(this.maintenance) || 0 },
+      { label: 'HOA dues', amount: Number(this.hoaDues) || 0 },
+    ].filter(item => item.amount !== 0);
+    this.purchasePriceExact = this.pledgeReturnTooHigh ? 0
+      : this.maxInterestOnlyPrice(annualBudget - fixedCosts, costPerDollar, rate * bracket);
+    this.purchasePrice = Math.round(this.purchasePriceExact);
 
     // --- 80% financing, amortizing column ---
-    this.downPaymentPurchasePrice = this.calculateAmortizedMaxPurchasePrice({
+    this.downPaymentPurchasePriceExact = this.calculateAmortizedMaxPurchasePrice({
       monthlyBudget: this.rentMonthlyPayment,
       interestRateAnnual: rate * 100,
       loanTermYears: LOAN_TERM_YEARS,
@@ -267,13 +297,16 @@ export class RentVsPurchaseComponent implements OnInit {
       taxBracket: this.taxBracket,
       deductibleLoanCap: MAX_DEDUCTIBLE_MORTGAGE
     });
+    // Round down so the whole-dollar price shown never goes over the budget.
+    this.downPaymentPurchasePrice = Math.floor(this.downPaymentPurchasePriceExact);
 
     this.setScenarioStats(rate, bracket, pledgeReturn);
   }
 
   // Everything shown under each scenario's price (pledge, tax savings, loan, P&I,
-  // breakdowns), from `purchasePrice` and `downPaymentPurchasePrice`. Both
-  // calculators use this; they differ only in how those two prices are set.
+  // breakdowns). Both calculators use this; they differ only in how the prices are set.
+  // The summary figures are whole dollars from the whole-dollar prices; P&I and the
+  // breakdowns use the unrounded prices.
   private setScenarioStats(rate: number, bracket: number, pledgeReturn: number): void {
     // 100% financing, interest-only
     this.taxSavings = Math.round(Math.min(this.purchasePrice, MAX_DEDUCTIBLE_MORTGAGE) * rate * bracket);
@@ -284,14 +317,16 @@ export class RentVsPurchaseComponent implements OnInit {
     this.mortgageAmountDownPayment = Math.round(this.downPaymentPurchasePrice * (1 - DOWN_PAYMENT_SHARE));
     this.downPayment = Math.round(this.downPaymentPurchasePrice * DOWN_PAYMENT_SHARE);
     this.downPaymentTaxSavings = Math.round(Math.min(this.mortgageAmountDownPayment, MAX_DEDUCTIBLE_MORTGAGE) * rate * bracket);
-    this.monthlyPrincipalAndInterest =
-      this.amortizedMonthlyPayment(this.mortgageAmountDownPayment, rate * 100, LOAN_TERM_YEARS);
+    this.monthlyPrincipalAndInterest = this.amortizedMonthlyPayment(
+      this.downPaymentPurchasePriceExact * (1 - DOWN_PAYMENT_SHARE), rate * 100, LOAN_TERM_YEARS);
 
     this.buildBreakdowns(rate, bracket, pledgeReturn);
   }
 
-  // Line items for each scenario's "How this adds up to your rent" table, using the
-  // numbers shown on the page. Display only: the prices above are already solved.
+  // Line items for each scenario's "How this adds up to your rent" table. Display
+  // only: the prices are already solved. Every line uses the unrounded price (shown
+  // with cents in the line's note), so the lines can be checked by hand and the
+  // total is exactly 12 × rent.
   private buildBreakdowns(rate: number, bracket: number, pledgeReturn: number): void {
     const pct = (v: number) => `${Number((v * 100).toFixed(2))}%`;
     const yearlyCost = (cost: CostInput, price: number) =>
@@ -301,33 +336,39 @@ export class RentVsPurchaseComponent implements OnInit {
     const hoa = Number(this.hoaDues) || 0;
 
     // 100% financing: yearly lines, total ÷ 12 = monthly
-    const P = this.purchasePrice;
+    const P = this.purchasePriceExact;
     const ioTax = yearlyCost(this.realEstateTax, P);
     const ioIns = yearlyCost(this.homeOwnerIns, P);
+    const ioDeductible = Math.min(P, MAX_DEDUCTIBLE_MORTGAGE);
     this.interestOnlyBreakdown = [
-      { label: 'Interest', detail: `${this.formatWholeDollars(P)} × ${pct(rate)}`, amount: P * rate },
+      { label: 'Interest', detail: `${this.formatPrice(P)} × ${pct(rate)}`, amount: P * rate },
       { label: 'Property tax', detail: `${shareOfPrice(ioTax, P)} of price`, amount: ioTax },
       { label: 'Home insurance', detail: `${shareOfPrice(ioIns, P)} of price`, amount: ioIns },
       { label: 'Maintenance', detail: 'per year', amount: maintenance },
       { label: 'HOA dues', detail: 'per year', amount: hoa },
       {
         label: 'Tax savings',
-        detail: `${this.formatWholeDollars(Math.min(P, MAX_DEDUCTIBLE_MORTGAGE))} × ${pct(rate)} × ${pct(bracket)}`,
-        amount: -this.taxSavings,
+        detail: `${this.formatPrice(ioDeductible)} × ${pct(rate)} × ${pct(bracket)}`,
+        amount: -(ioDeductible * rate * bracket),
       },
-      { label: 'Pledge income', detail: `20% of price × ${pct(pledgeReturn)}`, amount: -this.incomeFromPledge },
+      {
+        label: 'Pledge income',
+        detail: `20% of price × ${pct(pledgeReturn)}`,
+        amount: -(P * PLEDGE_INVESTED_SHARE * pledgeReturn),
+      },
     ].filter(line => line.label === 'Interest' || line.amount !== 0);
     this.interestOnlyYearlyTotal = this.interestOnlyBreakdown.reduce((sum, line) => sum + line.amount, 0);
 
     // 80% financing: yearly lines, total ÷ 12 = monthly (same layout as 100%)
-    const Q = this.downPaymentPurchasePrice;
-    const L = this.mortgageAmountDownPayment;
+    const Q = this.downPaymentPurchasePriceExact;
+    const L = Q * (1 - DOWN_PAYMENT_SHARE);
     const amortTax = yearlyCost(this.realEstateTax, Q);
     const amortIns = yearlyCost(this.homeOwnerIns, Q);
+    const amortDeductible = Math.min(L, MAX_DEDUCTIBLE_MORTGAGE);
     this.amortizedBreakdown = [
       {
         label: 'Principal & interest',
-        detail: `${this.formatWholeDollars(L)} at ${pct(rate)}, ${LOAN_TERM_YEARS} yrs · `
+        detail: `${this.formatPrice(L)} at ${pct(rate)}, ${LOAN_TERM_YEARS} yrs · `
           + `${this.formatNumberWithCommas(this.monthlyPrincipalAndInterest)}/mo × 12`,
         amount: this.monthlyPrincipalAndInterest * 12,
       },
@@ -337,8 +378,8 @@ export class RentVsPurchaseComponent implements OnInit {
       { label: 'HOA dues', detail: 'per year', amount: hoa },
       {
         label: 'Tax savings',
-        detail: `${this.formatWholeDollars(Math.min(L, MAX_DEDUCTIBLE_MORTGAGE))} × ${pct(rate)} × ${pct(bracket)}`,
-        amount: -this.downPaymentTaxSavings,
+        detail: `${this.formatPrice(amortDeductible)} × ${pct(rate)} × ${pct(bracket)}`,
+        amount: -(amortDeductible * rate * bracket),
       },
     ].filter(line => line.label === 'Principal & interest' || line.amount !== 0);
     this.amortizedYearlyTotal = this.amortizedBreakdown.reduce((sum, line) => sum + line.amount, 0);
@@ -418,36 +459,42 @@ export class RentVsPurchaseComponent implements OnInit {
     // Tax savings = loan (up to `deductibleLoanCap`) × rate × tax bracket — the same
     // number shown in the Tax Savings field.
     //
-    // Binary search for the highest price whose monthly cost fits the budget.
-    // `lower` always fits; `upper` never does. 100 halvings of $10M narrows the
-    // range to well under a cent, so no early exit is needed.
-    const maxIterations = 100;
-    let lower = 0;
-    let upper = 10_000_000;
-
-
-    for (let i = 0; i < maxIterations; i++) {
-      const guess = (lower + upper) / 2;
-      const loanAmount = guess * (1 - downPaymentPercent / 100);
-
+    const monthlyCost = (price: number): number => {
+      const loanAmount = price * (1 - downPaymentPercent / 100);
       const monthlyLoanPayment = this.amortizedMonthlyPayment(loanAmount, interestRateAnnual, loanTermYears);
-      const monthlyPropertyTax = (propertyTaxRateAnnual / 100 / 12) * guess;
-      const monthlyInsurance = (insuranceRateAnnual / 100 / 12) * guess;
+      const monthlyPropertyTax = (propertyTaxRateAnnual / 100 / 12) * price;
+      const monthlyInsurance = (insuranceRateAnnual / 100 / 12) * price;
       const monthlyFixedCosts = fixedAnnualCosts / 12;
       const monthlyTaxSavings =
         (Math.min(loanAmount, deductibleLoanCap) * (interestRateAnnual / 100) * (taxBracket / 100)) / 12;
+      return monthlyLoanPayment + monthlyPropertyTax + monthlyInsurance + monthlyFixedCosts - monthlyTaxSavings;
+    };
 
-      const totalMonthlyCost = monthlyLoanPayment + monthlyPropertyTax + monthlyInsurance
-        + monthlyFixedCosts - monthlyTaxSavings;
+    // Binary search for the highest price whose monthly cost fits the budget.
+    // `lower` always fits; `upper` never does. Start at $10M and double until the
+    // cost goes over budget, so there's no ceiling on the price. Cost always keeps
+    // rising with price (the rate is at least 1%, so P&I outgrows the tax savings);
+    // the 60-doubling limit is only a safety net.
+    let lower = 0;
+    let upper = 10_000_000;
+    for (let i = 0; i < 60 && monthlyCost(upper) <= monthlyBudget; i++) {
+      upper *= 2;
+    }
 
-      if (totalMonthlyCost > monthlyBudget) {
+    // 100 halvings narrow even a huge range to well under a cent, so no early exit is needed.
+    const maxIterations = 100;
+    for (let i = 0; i < maxIterations; i++) {
+      const guess = (lower + upper) / 2;
+
+      if (monthlyCost(guess) > monthlyBudget) {
         upper = guess;
       } else {
         lower = guess;
       }
     }
 
-    return Math.floor(lower);
+    // Unrounded; the caller rounds down for the whole-dollar headline price.
+    return lower;
   }
   
 }
