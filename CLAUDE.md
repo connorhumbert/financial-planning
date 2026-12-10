@@ -1,0 +1,76 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A static Angular 18 site, the "Rent vs. Buy Calculator". It has two modes, picked with tabs at the top of the page:
+
+- **Start with my rent** (`mode = 'rent'`): the user enters monthly rent costs, and the site solves for the **highest purchase price** whose monthly cost to own equals that rent.
+- **Start with a home price** (`mode = 'price'`): the user enters a price, and the site shows the **monthly cost to own** it.
+
+Each mode compares two financing scenarios side by side:
+
+1. **100% financing, interest-only**: models Merrill Lynch / Bank of America **Mortgage 100**. The buyer finances the full price and pledges securities held in a Merrill account as collateral instead of selling them for a cash down payment. The model uses a pledge account of 39% of the price (`PLEDGE_ACCOUNT_SHARE`). The buyer keeps earning a yearly return on the 20% of the price they didn't pay down (`PLEDGE_INVESTED_SHARE`). The UI splits that return into two separate slices:
+   - **Paid toward monthly cost** (`pledgeReturn`, default 4%): this "pledge income" is subtracted from the cost, so it feeds the max-price solve.
+   - **Left invested to grow** (`pledgeGrowthReturn`, default empty): this compounds yearly in the "10 years from now" look-ahead only. It never changes a price or a monthly cost.
+2. **80% financing, amortizing**: a conventional 20% down payment with a 30-year fixed principal-and-interest loan on the other 80%.
+
+## Commands
+
+```bash
+npm install
+npm start                      # ng serve, dev server at http://localhost:4200
+npm run build                  # production build into dist/financial-planning/
+npm test                       # Karma + Jasmine in Chrome, watch mode
+npx ng test --watch=false --browsers=ChromeHeadless   # single headless run (CI-style)
+npx ng test --include src/app/rent-vs-purchase/rent-vs-purchase.component.spec.ts  # one spec file
+```
+
+To run a single test or group of tests, temporarily change `it` to `fit` or `describe` to `fdescribe`. Revert it before committing. No linter or e2e runner is configured.
+
+The production build sets a 4 kB error budget for each component's styles (`angular.json`). Keep shared styles in `src/styles.scss` so `rent-vs-purchase.component.scss` stays under it.
+
+## Architecture
+
+Nearly all of the app lives in one standalone component, `src/app/rent-vs-purchase/`. `AppComponent` only renders `<app-rent-vs-purchase>`. `main.ts` bootstraps with `appConfig` from `app.config.ts`. There is no router, because there is just one page.
+
+Templates use the built-in control flow (`@if` / `@for` with a `track` expression), not `*ngIf` / `*ngFor`, and components import only the specific directives and pipes they need (e.g. `DecimalPipe`, `NgTemplateOutlet`) rather than `CommonModule`.
+
+### Calculation flow (`rent-vs-purchase.component.ts`)
+
+Every input change calls `recalculate()`, which sends the work to one of two paths:
+
+- **Rent mode**: `onRentCostChange()` adds the four rent fields into `rentMonthlyPayment`, then `onRentMonthlyPaymentChange()` solves for both prices:
+  - **100%**: a closed-form solution in `maxInterestOnlyPrice()`. Yearly cost is linear in price, with a kink at the $750k mortgage-interest deduction cap (`MAX_DEDUCTIBLE_MORTGAGE`).
+  - **80%**: a binary search in `calculateAmortizedMaxPurchasePrice()`. It doubles from $10M until the cost exceeds the budget (so there's no price ceiling), then bisects 100 times.
+- **Price mode**: `calculateFromPrice()` sets both scenario prices to the entered price.
+
+Both paths then run `setScenarioStats()`, which computes the pledge, tax savings, loan amount and P&I. That calls `buildBreakdowns()`, which builds the "How this adds up to your rent" line items. In price mode, the breakdown totals ÷ 12 are the monthly costs shown.
+
+Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "10 years from now" card for years 0–10. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
+
+The bar chart is plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or a chart library, so its text stays full size on phones. It has a hover/focus tooltip per year, and an "Each year" table holds every value.
+
+### Rules the code and tests depend on
+
+- **Exact vs. rounded prices.** The headline prices (`purchasePrice`, `downPaymentPurchasePrice`) are whole dollars. The 80% price is rounded *down* so it never goes over the budget. The breakdowns and P&I use the unrounded `*Exact` prices, so in rent mode each breakdown totals **exactly** 12 × rent. Tests check this to the cent.
+- **The `CostInput` % / $ duality.** Property tax and insurance can each be entered as a % of price or as $ per year. Whichever field the user edited last (`mode`) holds the real value. A % cost scales with price, so it counts toward the cost per dollar of price. A $ cost counts as a fixed cost, along with maintenance and HOA dues (both $ per year). These property costs are shared by both scenarios, since it's the same property.
+- **Edge-case flags:**
+  - `pledgeReturnTooHigh`: pledge income covers every cost that scales with price, so there is no maximum price.
+  - `fixedCostsExceedRent`: flat costs alone use up the rent.
+  - `rateBelowMinimum` / `onRateBlur`: the rate is clamped to at least 1% (`MIN_INTEREST_RATE`). This also guarantees the 80% binary search finds an upper bound.
+- **Tax savings** = min(loan, $750k) × rate × tax bracket, in both scenarios. The loan is the full price for the 100% scenario and 80% of the price for the 80% scenario. The same number is used for the solve and for the display.
+
+### Tests
+
+`rent-vs-purchase.component.spec.ts` is the spec for the math. Many tests are "longhand" examples, such as $4,000 rent at 6%. They recompute the result independently using a local `monthlyPayment()` helper, and they assert that the breakdown balances back to the rent. Tests drive the component through its public handlers (`setRent()` → `onRentCostChange()`, `onCostInput()`, `setMode()`) rather than by setting results directly. A `page` describe block checks the rendered DOM. When you change a formula, update the matching longhand test and keep the "balances" / "exact totals" tests passing.
+
+## Styling
+
+`src/styles.scss` holds the global design tokens (CSS custom properties on `:root`) and the shared controls. The component stylesheet only handles page layout. The font is Inter Variable, loaded via `@fontsource-variable/inter` in `angular.json`.
+
+## Conventions
+
+- The version lives in `package.json`. User-facing releases bump it and mention it in the commit message, e.g. `...; v0.3.0`.
+- Commit messages are short, lowercase summaries, with clauses separated by `;`.

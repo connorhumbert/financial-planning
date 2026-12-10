@@ -1,15 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter, RouterModule, Routes } from '@angular/router';
+import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
-import { importProvidersFrom } from '@angular/core';
 
-const routes: Routes = [
-  { path: '', component: AppComponent },
-];
-
-bootstrapApplication(AppComponent, {
-  providers: [
-    provideRouter(routes),
-    importProvidersFrom(RouterModule),
-  ],
-});
+bootstrapApplication(AppComponent, appConfig)
+  .catch((err) => console.error(err));

@@ -1,7 +1,6 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component } from '@angular/core';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { NgxEchartsDirective, provideEcharts } from 'ngx-echarts';
 
 // Mortgage interest deduction applies to interest on up to this much mortgage debt
 // (limit for loans taken out after Dec 15, 2017).
@@ -9,11 +8,16 @@ const MAX_DEDUCTIBLE_MORTGAGE = 750_000;
 // Lowest interest rate (%) allowed.
 const MIN_INTEREST_RATE = 1;
 // 100% financing pledge: the pledge account is 39% of the purchase price, and the
-// buyer earns a yearly return (editable, default 4%) on 20% of the purchase price
-// (the down payment they didn't have to make).
+// buyer earns a yearly return on 20% of the purchase price (the down payment they
+// didn't have to make). That return is split in two separate slices:
+//   - paid toward the monthly cost (editable, default 4%): lowers the cost, and
+//     so feeds the max-price solve;
+//   - left invested to grow (editable, default empty): compounds yearly in the
+//     10-year look-ahead only, and never changes the price or the monthly cost.
 const PLEDGE_ACCOUNT_SHARE = 0.39;
 const PLEDGE_INVESTED_SHARE = 0.20;
 const DEFAULT_PLEDGE_RETURN = 4; // % per year
+const LOOK_AHEAD_YEARS = 10;
 
 // A yearly housing cost shown as both a % of purchase price and a $ amount.
 // Whichever field the user edited last (`mode`) holds the real value; the other
@@ -30,6 +34,19 @@ export interface BreakdownLine {
   amount: number; // negative for savings and income
 }
 
+// One year of the "10 years from now" look-ahead (end-of-year values).
+export interface LookAheadRow {
+  year: number;            // 0 = today
+  investments: number;     // 100%: pledged investments (20% of price, compounding)
+  investmentGrowth: number; // growth during this year
+}
+
+// One year's bar in the look-ahead chart; height is % of the y-axis top.
+export interface LookAheadBar {
+  year: number;
+  investmentsHeight: number;
+}
+
 const LOAN_TERM_YEARS = 30;
 // 80% financing: 20% of the price is paid down, the rest is the loan.
 const DOWN_PAYMENT_SHARE = 0.20;
@@ -44,12 +61,9 @@ export type CalculatorMode = 'rent' | 'price';
   standalone: true,
   templateUrl: './rent-vs-purchase.component.html',
   styleUrl: './rent-vs-purchase.component.scss',
-  imports: [CommonModule, FormsModule, NgxEchartsDirective],
-  providers: [
-    provideEcharts(), 
-  ],
+  imports: [DecimalPipe, NgTemplateOutlet, FormsModule],
 })
-export class RentVsPurchaseComponent implements OnInit {
+export class RentVsPurchaseComponent {
 
   mode: CalculatorMode = 'rent';
   // Purchase price entered on the "Start with a home price" tab
@@ -70,8 +84,18 @@ export class RentVsPurchaseComponent implements OnInit {
   maintenance: number | null = null; // $ per year
   hoaDues: number | null = null;     // $ per year
 
-  // Yearly return (%) on the pledged 20% of the price
+  // Yearly return (%) on the pledged 20% of the price, paid toward the monthly cost
   pledgeReturn: number | null = DEFAULT_PLEDGE_RETURN;
+  // Yearly return (%) on the pledged 20% of the price, left invested to grow
+  pledgeGrowthReturn: number | null = null;
+
+  // "10 years from now" look-ahead, rebuilt on every recalculation (display only)
+  readonly lookAheadYears = LOOK_AHEAD_YEARS;
+  lookAheadRows: LookAheadRow[] = [];
+  lookAheadBars: LookAheadBar[] = [];
+  lookAheadTicks: number[] = []; // y-axis values, bottom to top
+  lookAheadTop = 0;              // y-axis maximum
+  hoveredYear: number | null = null;
   // True when pledge income would cover all price-based costs (no maximum price)
   pledgeReturnTooHigh = false;
   // Highest pledge return (%) that still gives a maximum price at current settings
@@ -108,19 +132,8 @@ export class RentVsPurchaseComponent implements OnInit {
   amortizedYearlyTotal = 0;
   amortizedMonthlyTotal = 0;                   // yearly total ÷ 12
 
-  taxBracket: number = 30; // Default selection
-  incrementOptions: number[] = [];
-  
-  ngOnInit() {
-    // Populate dropdown options dynamically
-    this.incrementOptions = Array.from({ length: 11 }, (_, i) => i * 5); // [0, 5, 10, ..., 50]
-  }
-  
-  onIncrementChange(event: Event): void {
-    const selectElement = event.target as HTMLSelectElement; // Cast to HTMLSelectElement
-    this.taxBracket = parseInt(selectElement.value, 10); // Update selected increment
-    this.recalculate();
-  }
+  taxBracket: number = 30; // %, chosen from incrementOptions
+  readonly incrementOptions: number[] = Array.from({ length: 11 }, (_, i) => i * 5); // [0, 5, 10, ..., 50]
 
   // Switch calculators. Step 2 (loan & property) is shared, so only Step 1 changes.
   setMode(mode: CalculatorMode): void {
@@ -133,7 +146,7 @@ export class RentVsPurchaseComponent implements OnInit {
     if (this.mode === 'price') {
       this.calculateFromPrice();
     } else {
-      this.onRentMonthlyPaymentChange('');
+      this.onRentMonthlyPaymentChange();
     }
   }
 
@@ -182,7 +195,7 @@ export class RentVsPurchaseComponent implements OnInit {
       (Number(this.rentUtilities) || 0) +
       (Number(this.rentInsurance) || 0) +
       (Number(this.rentOther) || 0);
-    this.onRentMonthlyPaymentChange("");
+    this.onRentMonthlyPaymentChange();
   }
 
   // The user typed in the % or $ field: that field becomes the source of truth.
@@ -247,7 +260,7 @@ export class RentVsPurchaseComponent implements OnInit {
     return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   }
 
-  onRentMonthlyPaymentChange(value: String): void {
+  onRentMonthlyPaymentChange(): void {
     const rate = this.effectiveRate() / 100;
     const bracket = this.taxBracket / 100;
     const annualBudget = this.rentMonthlyPayment * 12;
@@ -321,6 +334,88 @@ export class RentVsPurchaseComponent implements OnInit {
       this.downPaymentPurchasePriceExact * (1 - DOWN_PAYMENT_SHARE), rate * 100, LOAN_TERM_YEARS);
 
     this.buildBreakdowns(rate, bracket, pledgeReturn);
+    this.buildLookAhead();
+  }
+
+  // Total yearly return on the pledged 20%: both slices together.
+  get totalPledgeReturn(): number {
+    return (Number(this.pledgeReturn) || 0) + (Number(this.pledgeGrowthReturn) || 0);
+  }
+
+  get hasGrowthReturn(): boolean {
+    return (Number(this.pledgeGrowthReturn) || 0) !== 0;
+  }
+
+  // The look-ahead shows once the 100% scenario has a real price.
+  get showLookAhead(): boolean {
+    return this.hasInput && !this.pledgeReturnTooHigh && this.lookAheadTop > 0;
+  }
+
+  get lookAheadStart(): LookAheadRow | undefined {
+    return this.lookAheadRows[0];
+  }
+
+  get lookAheadEnd(): LookAheadRow | undefined {
+    return this.lookAheadRows[this.lookAheadRows.length - 1];
+  }
+
+  get hoveredRow(): LookAheadRow | undefined {
+    return this.hoveredYear == null ? undefined : this.lookAheadRows[this.hoveredYear];
+  }
+
+  // A change in whole dollars with its sign, e.g. "+$34,392" or "−$5,000"
+  formatSignedWholeDollars(value: number): string {
+    const rounded = Math.round(value);
+    return `${rounded < 0 ? '−' : '+'}${this.formatWholeDollars(Math.abs(rounded))}`;
+  }
+
+  // Compact axis labels: "$0", "$50K", "$1.2M"
+  formatCompactDollars(value: number): string {
+    return value.toLocaleString('en-US', {
+      style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1,
+    });
+  }
+
+  // "10 years from now": the 100% buyer's pledged investments (20% of the price,
+  // compounding yearly at the growth return). Display only.
+  private buildLookAhead(): void {
+    const growth = (Number(this.pledgeGrowthReturn) || 0) / 100;
+    const startInvestments = this.purchasePriceExact * PLEDGE_INVESTED_SHARE;
+
+    const rows: LookAheadRow[] = [];
+    for (let year = 0; year <= LOOK_AHEAD_YEARS; year++) {
+      const investments = startInvestments * Math.pow(1 + growth, year);
+      const previous = rows[year - 1];
+      rows.push({
+        year,
+        investments,
+        investmentGrowth: previous ? investments - previous.investments : 0,
+      });
+    }
+    this.lookAheadRows = rows;
+
+    // Y-axis: 4 clean steps from $0 up past the largest value
+    const max = Math.max(...rows.map(r => r.investments));
+    if (!(max > 0)) {
+      this.lookAheadTop = 0;
+      this.lookAheadTicks = [];
+      this.lookAheadBars = [];
+      return;
+    }
+    const step = this.niceStep(max / 4);
+    this.lookAheadTop = Math.ceil(max / step) * step;
+    this.lookAheadTicks = Array.from({ length: Math.round(this.lookAheadTop / step) + 1 }, (_, i) => i * step);
+    this.lookAheadBars = rows.map(r => ({
+      year: r.year,
+      investmentsHeight: (Math.max(r.investments, 0) / this.lookAheadTop) * 100,
+    }));
+  }
+
+  // Smallest of 1, 2, 2.5, 5 × 10^n that is at least `raw`.
+  private niceStep(raw: number): number {
+    const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+    const multiple = [1, 2, 2.5, 5, 10].find(m => m * magnitude >= raw) ?? 10;
+    return multiple * magnitude;
   }
 
   // Line items for each scenario's "How this adds up to your rent" table. Display

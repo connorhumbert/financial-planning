@@ -416,3 +416,208 @@ select.input {
     padding: 9px 12px;
   }
 }
+
+/* ---------- Pledge return split (Step 2) ---------- */
+
+.pledge-split {
+  grid-column: 1 / -1;
+}
+
+/* Inputs line up even when one sub-label wraps on narrow screens */
+.pledge-split .dual-input {
+  align-items: end;
+}
+
+.legend-note {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.split-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.split-label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+/* ---------- 10 years from now ---------- */
+
+.look-ahead {
+  --series-investments: var(--color-accent);
+}
+
+.look-ahead-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.look-ahead-value {
+  font-size: 1.75rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.look-ahead-detail {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.look-ahead-note {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+/* Bar chart: plain HTML bars, so text stays full size at every width */
+.la-chart {
+  margin-top: 24px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.la-frame {
+  display: flex;
+  height: 200px;
+}
+
+.la-y-axis {
+  position: relative;
+  flex: 0 0 48px;
+}
+
+.la-y-label {
+  position: absolute;
+  right: 8px;
+  transform: translateY(50%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.la-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.la-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.la-columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.la-year {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 3px; /* keeps each year's bar apart from the next on narrow screens */
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  outline: none;
+}
+
+.la-year.is-active {
+  background: var(--color-surface-muted);
+}
+
+.la-year:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.la-bar {
+  flex: 0 1 24px;
+  min-width: 3px;
+  border-radius: 4px 4px 0 0;
+}
+
+.la-bar.is-investments { background: var(--series-investments); }
+
+.la-tooltip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  z-index: 1;
+  min-width: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.la-tooltip.align-start { transform: none; margin-left: -20px; }
+.la-tooltip.align-end { transform: translateX(-100%); margin-left: 20px; }
+
+.la-tooltip-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.la-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.la-tooltip-row strong {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.la-x-axis {
+  display: flex;
+  margin: 6px 0 0 48px;
+}
+
+.la-x-axis span {
+  flex: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.la-axis-title {
+  margin: 2px 0 0 48px;
+  text-align: center;
+}
+
+.look-ahead-table th {
+  padding: 10px 16px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.look-ahead-table th:first-child,
+.look-ahead-table td:first-child {
+  text-align: left;
+}
+
+.look-ahead .breakdown {
+  margin-top: 20px;
+}
+
+@media (max-width: 480px) {
+  .la-y-axis { flex-basis: 40px; }
+  .la-x-axis, .la-axis-title { margin-left: 40px; }
+}

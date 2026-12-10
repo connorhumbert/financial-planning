@@ -24,95 +24,94 @@
     </button>
   </div>
 
-  <!-- Step 1 (price tab): purchase price -->
-  <section class="card" id="step1Panel" role="tabpanel" aria-labelledby="priceTab"
-    *ngIf="mode === 'price'; else rentStep">
-    <div class="card-header">
-      <span class="step-badge" aria-hidden="true">1</span>
-      <div>
-        <h2 class="card-title" id="priceHeading">Purchase price</h2>
-        <p class="card-subtitle">The price of the home you're considering.</p>
-      </div>
-    </div>
-
-    <form class="field-grid price-grid">
-      <div class="field">
-        <label class="field-label" for="homePrice">Purchase price</label>
-        <div class="input-group">
-          <span class="input-affix prefix">$</span>
-          <input id="homePrice" name="homePrice" type="number" inputmode="decimal" min="0" step="1000"
-            class="input has-prefix" placeholder="0"
-            [(ngModel)]="homePrice" (ngModelChange)="recalculate()" />
-        </div>
-        <small class="field-hint">Used for both financing options.</small>
-      </div>
-    </form>
-  </section>
-
-  <!-- Step 1 (rent tab): rent -->
-  <ng-template #rentStep>
-  <section class="card" id="step1Panel" role="tabpanel" aria-labelledby="rentTab">
-    <div class="card-header">
-      <span class="step-badge" aria-hidden="true">1</span>
-      <div>
-        <h2 class="card-title" id="rentHeading">Your monthly rent</h2>
-        <p class="card-subtitle">Everything you pay each month to rent your home.</p>
-      </div>
-    </div>
-
-    <form class="field-grid rent-grid">
-      <div class="field">
-        <label class="field-label" for="rentBase">Rent</label>
-        <div class="input-group">
-          <span class="input-affix prefix">$</span>
-          <input id="rentBase" name="rentBase" type="number" inputmode="decimal" min="0"
-            class="input has-prefix" placeholder="0"
-            [(ngModel)]="rentBase" (ngModelChange)="onRentCostChange()" />
+  @if (mode === 'price') {
+    <!-- Step 1 (price tab): purchase price -->
+    <section class="card" id="step1Panel" role="tabpanel" aria-labelledby="priceTab">
+      <div class="card-header">
+        <span class="step-badge" aria-hidden="true">1</span>
+        <div>
+          <h2 class="card-title" id="priceHeading">Purchase price</h2>
+          <p class="card-subtitle">The price of the home you're considering.</p>
         </div>
       </div>
 
-      <div class="field">
-        <label class="field-label" for="rentUtilities">Utilities</label>
-        <div class="input-group">
-          <span class="input-affix prefix">$</span>
-          <input id="rentUtilities" name="rentUtilities" type="number" inputmode="decimal" min="0"
-            class="input has-prefix" placeholder="0"
-            [(ngModel)]="rentUtilities" (ngModelChange)="onRentCostChange()" />
+      <form class="field-grid price-grid">
+        <div class="field">
+          <label class="field-label" for="homePrice">Purchase price</label>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="homePrice" name="homePrice" type="number" inputmode="decimal" min="0" step="1000"
+              class="input has-prefix" placeholder="0"
+              [(ngModel)]="homePrice" (ngModelChange)="recalculate()" />
+          </div>
+          <small class="field-hint">Used for both financing options.</small>
+        </div>
+      </form>
+    </section>
+  } @else {
+    <!-- Step 1 (rent tab): rent -->
+    <section class="card" id="step1Panel" role="tabpanel" aria-labelledby="rentTab">
+      <div class="card-header">
+        <span class="step-badge" aria-hidden="true">1</span>
+        <div>
+          <h2 class="card-title" id="rentHeading">Your monthly rent</h2>
+          <p class="card-subtitle">Everything you pay each month to rent your home.</p>
         </div>
       </div>
 
-      <div class="field">
-        <label class="field-label" for="rentInsurance">Renter's insurance</label>
-        <div class="input-group">
-          <span class="input-affix prefix">$</span>
-          <input id="rentInsurance" name="rentInsurance" type="number" inputmode="decimal" min="0"
-            class="input has-prefix" placeholder="0"
-            [(ngModel)]="rentInsurance" (ngModelChange)="onRentCostChange()" />
+      <form class="field-grid rent-grid">
+        <div class="field">
+          <label class="field-label" for="rentBase">Rent</label>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="rentBase" name="rentBase" type="number" inputmode="decimal" min="0"
+              class="input has-prefix" placeholder="0"
+              [(ngModel)]="rentBase" (ngModelChange)="onRentCostChange()" />
+          </div>
         </div>
-      </div>
 
-      <div class="field">
-        <label class="field-label" for="rentOther">Other</label>
-        <div class="input-group">
-          <span class="input-affix prefix">$</span>
-          <input id="rentOther" name="rentOther" type="number" inputmode="decimal" min="0"
-            class="input has-prefix" placeholder="0"
-            [(ngModel)]="rentOther" (ngModelChange)="onRentCostChange()" />
+        <div class="field">
+          <label class="field-label" for="rentUtilities">Utilities</label>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="rentUtilities" name="rentUtilities" type="number" inputmode="decimal" min="0"
+              class="input has-prefix" placeholder="0"
+              [(ngModel)]="rentUtilities" (ngModelChange)="onRentCostChange()" />
+          </div>
         </div>
-      </div>
-    </form>
 
-    <div class="rent-total">
-      <div>
-        <span class="rent-total-label">Total monthly cost</span>
-        <span class="rent-total-note">Rent builds no equity, so all of it is cost.</span>
+        <div class="field">
+          <label class="field-label" for="rentInsurance">Renter's insurance</label>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="rentInsurance" name="rentInsurance" type="number" inputmode="decimal" min="0"
+              class="input has-prefix" placeholder="0"
+              [(ngModel)]="rentInsurance" (ngModelChange)="onRentCostChange()" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rentOther">Other</label>
+          <div class="input-group">
+            <span class="input-affix prefix">$</span>
+            <input id="rentOther" name="rentOther" type="number" inputmode="decimal" min="0"
+              class="input has-prefix" placeholder="0"
+              [(ngModel)]="rentOther" (ngModelChange)="onRentCostChange()" />
+          </div>
+        </div>
+      </form>
+
+      <div class="rent-total">
+        <div>
+          <span class="rent-total-label">Total monthly cost</span>
+          <span class="rent-total-note">Rent builds no equity, so all of it is cost.</span>
+        </div>
+        <output class="rent-total-amount money" id="rentMonthlyPayment" for="rentBase rentUtilities rentInsurance rentOther">
+          {{ formatNumberWithCommas(rentMonthlyPayment) }}
+        </output>
       </div>
-      <output class="rent-total-amount money" id="rentMonthlyPayment" for="rentBase rentUtilities rentInsurance rentOther">
-        {{ formatNumberWithCommas(rentMonthlyPayment) }}
-      </output>
-    </div>
-  </section>
-  </ng-template>
+    </section>
+  }
 
   <!-- Step 2: loan and property assumptions, shared by both scenarios -->
   <section class="card" aria-labelledby="assumptionsHeading">
@@ -133,17 +132,22 @@
             [(ngModel)]="rate" (ngModelChange)="recalculate()" (blur)="onRateBlur()" />
           <span class="input-affix suffix">%</span>
         </div>
-        <small class="field-error" *ngIf="rateBelowMinimum; else rateHint">
-          Interest rate must be at least {{ minInterestRate }}%
-        </small>
-        <ng-template #rateHint><small class="field-hint">Minimum {{ minInterestRate }}%</small></ng-template>
+        @if (rateBelowMinimum) {
+          <small class="field-error">
+            Interest rate must be at least {{ minInterestRate }}%
+          </small>
+        } @else {
+          <small class="field-hint">Minimum {{ minInterestRate }}%</small>
+        }
       </div>
 
       <div class="field">
         <label class="field-label" for="taxBracket">Tax bracket</label>
         <select id="taxBracket" name="taxBracket" class="input"
-          [(ngModel)]="taxBracket" (change)="onIncrementChange($event)">
-          <option *ngFor="let value of incrementOptions" [value]="value">{{ value }}%</option>
+          [(ngModel)]="taxBracket" (ngModelChange)="recalculate()">
+          @for (value of incrementOptions; track value) {
+            <option [ngValue]="value">{{ value }}%</option>
+          }
         </select>
         <small class="field-hint">Used to estimate mortgage interest tax savings</small>
       </div>
@@ -216,184 +220,312 @@
         <small class="field-hint">Per year</small>
       </div>
 
-      <div class="field">
-        <label class="field-label" for="pledgeReturn">Pledge account return</label>
-        <div class="input-group">
-          <input id="pledgeReturn" name="pledgeReturn" type="number" inputmode="decimal" step="0.25"
-            class="input has-suffix" placeholder="0"
-            [(ngModel)]="pledgeReturn" (ngModelChange)="recalculate()" />
-          <span class="input-affix suffix">%</span>
+      <fieldset class="field pledge-split">
+        <legend class="field-label">Pledge account return <span class="legend-note">(on 20% of the price, 100% financing only)</span></legend>
+        <div class="dual-input">
+          <div class="split-part">
+            <label class="split-label" for="pledgeReturn">Paid toward monthly cost</label>
+            <div class="input-group">
+              <input id="pledgeReturn" name="pledgeReturn" type="number" inputmode="decimal" step="0.25"
+                class="input has-suffix" placeholder="0"
+                [(ngModel)]="pledgeReturn" (ngModelChange)="recalculate()" />
+              <span class="input-affix suffix">%</span>
+            </div>
+          </div>
+          <div class="split-part">
+            <label class="split-label" for="pledgeGrowthReturn">Left invested to grow</label>
+            <div class="input-group">
+              <input id="pledgeGrowthReturn" name="pledgeGrowthReturn" type="number" inputmode="decimal" step="0.25"
+                class="input has-suffix" placeholder="0"
+                [(ngModel)]="pledgeGrowthReturn" (ngModelChange)="recalculate()" />
+              <span class="input-affix suffix">%</span>
+            </div>
+          </div>
         </div>
-        <small class="field-error" *ngIf="pledgeReturnTooHigh; else pledgeHint">
-          Too high: pledge income would cover all interest, tax and insurance.
-          Use less than {{ maxPledgeReturn | number: "1.0-2" }}%.
-        </small>
-        <ng-template #pledgeHint>
-          <small class="field-hint">100% financing only. Yearly return on 20% of the price.</small>
-        </ng-template>
-      </div>
+        @if (pledgeReturnTooHigh) {
+          <small class="field-error">
+            Too high: pledge income would cover all interest, tax and insurance.
+            Use less than {{ maxPledgeReturn | number: "1.0-2" }}% toward the monthly cost.
+          </small>
+        } @else {
+          <small class="field-hint" id="pledgeTotal">
+            = {{ totalPledgeReturn | number: "1.0-2" }}% total yearly return. Only the first part lowers the monthly cost;
+            the second grows in "10 years from now" below.
+          </small>
+        }
+      </fieldset>
     </form>
   </section>
 
   <!-- Results -->
-  <div *ngIf="mode === 'rent'; else priceResultsHeading">
-    <h2 class="results-heading">What your rent could buy</h2>
-    <p class="results-subheading">The highest price where owning costs the same as renting each month.</p>
-  </div>
-  <ng-template #priceResultsHeading>
+  @if (mode === 'rent') {
+    <div>
+      <h2 class="results-heading">What your rent could buy</h2>
+      <p class="results-subheading">The highest price where owning costs the same as renting each month.</p>
+    </div>
+  } @else {
     <div>
       <h2 class="results-heading">Your monthly cost to own</h2>
       <p class="results-subheading">What this home costs each month after tax savings and pledge income.</p>
     </div>
-  </ng-template>
+  }
 
-  <!-- Rent tab only: fixed costs alone use up the rent, so no price fits -->
-  <ng-template #fixedCostsNotice>
+  @if (!showFixedCostsNotice) {
+    <div class="results">
+      <!-- 100% financing, interest-only -->
+      <article class="card result-card" aria-labelledby="ioHeading">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="ioHeading">100% financing</h3>
+            <p class="card-subtitle">Interest-only loan · no down payment</p>
+          </div>
+        </div>
+
+        @if (hasInput) {
+          @if (mode === 'rent') {
+            <p class="result-label">Max purchase price</p>
+            <p class="result-price money" id="purchasePrice">
+              {{ pledgeReturnTooHigh ? "No maximum" : formatWholeDollars(purchasePrice) }}
+            </p>
+          } @else {
+            <p class="result-label">Monthly cost</p>
+            <p class="result-price money" id="ioMonthlyCost">{{ formatSignedCurrency(ioMonthlyCost) }}</p>
+          }
+
+          @if (!pledgeReturnTooHigh) {
+            <dl class="stat-list">
+              <div class="stat-row">
+                <dt>Pledge account (39% of price)</dt>
+                <dd id="pledgeAmount">{{ formatWholeDollars(pledgeAmount) }}</dd>
+              </div>
+              <div class="stat-row">
+                <dt>Pledge income per year</dt>
+                <dd id="incomeFromPledge">{{ formatWholeDollars(incomeFromPledge) }}</dd>
+              </div>
+              <div class="stat-row">
+                <dt>Tax savings per year</dt>
+                <dd id="taxSavings">{{ formatWholeDollars(taxSavings) }}</dd>
+              </div>
+            </dl>
+
+            <details class="breakdown">
+              <summary>{{ breakdownSummary }}</summary>
+              <table class="breakdown-table">
+                <tbody>
+                  @for (line of interestOnlyBreakdown; track line.label) {
+                    <tr>
+                      <td>
+                        <span class="line-label">{{ line.label }}</span>
+                        <span class="line-detail">{{ line.detail }}</span>
+                      </td>
+                      <td class="line-amount" [class.is-credit]="line.amount < 0">
+                        {{ formatSignedCurrency(line.amount) }}
+                      </td>
+                    </tr>
+                  }
+                  <tr class="total-row">
+                    <td>Total per year</td>
+                    <td class="line-amount">{{ formatSignedCurrency(interestOnlyYearlyTotal) }}</td>
+                  </tr>
+                  <tr class="grand-total">
+                    <td>÷ 12 = per month</td>
+                    <td class="line-amount" id="ioMonthlyTotal">{{ formatSignedCurrency(interestOnlyYearlyTotal / 12) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              @if (mode === 'rent' && matchesRent(interestOnlyYearlyTotal / 12)) {
+                <span class="match-badge">✓ Equals your monthly rent</span>
+              }
+            </details>
+          }
+        } @else {
+          <ng-container *ngTemplateOutlet="emptyState" />
+        }
+      </article>
+
+      <!-- 80% financing, amortizing -->
+      <article class="card result-card" aria-labelledby="amortHeading">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="amortHeading">80% financing</h3>
+            <p class="card-subtitle">30-year fixed loan · 20% down payment</p>
+          </div>
+        </div>
+
+        @if (hasInput) {
+          @if (mode === 'rent') {
+            <p class="result-label">Max purchase price</p>
+            <p class="result-price money" id="downPaymentPurchasePrice">{{ formatWholeDollars(downPaymentPurchasePrice) }}</p>
+          } @else {
+            <p class="result-label">Monthly cost</p>
+            <p class="result-price money" id="amortMonthlyCost">{{ formatSignedCurrency(amortMonthlyCost) }}</p>
+          }
+
+          <dl class="stat-list">
+            <div class="stat-row">
+              <dt>Down payment (20%)</dt>
+              <dd id="downPayment">{{ formatWholeDollars(downPayment) }}</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Loan amount (80%)</dt>
+              <dd id="mortgageAmountDownPayment">{{ formatWholeDollars(mortgageAmountDownPayment) }}</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Monthly principal &amp; interest</dt>
+              <dd id="monthlyPrincipalAndInterest">{{ formatNumberWithCommas(monthlyPrincipalAndInterest) }}</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Tax savings per year</dt>
+              <dd id="downPaymentTaxSavings">{{ formatWholeDollars(downPaymentTaxSavings) }}</dd>
+            </div>
+          </dl>
+
+          <details class="breakdown">
+            <summary>{{ breakdownSummary }}</summary>
+            <table class="breakdown-table">
+              <tbody>
+                @for (line of amortizedBreakdown; track line.label) {
+                  <tr>
+                    <td>
+                      <span class="line-label">{{ line.label }}</span>
+                      <span class="line-detail">{{ line.detail }}</span>
+                    </td>
+                    <td class="line-amount" [class.is-credit]="line.amount < 0">
+                      {{ formatSignedCurrency(line.amount) }}
+                    </td>
+                  </tr>
+                }
+                <tr class="total-row">
+                  <td>Total per year</td>
+                  <td class="line-amount" id="amortYearlyTotal">{{ formatSignedCurrency(amortizedYearlyTotal) }}</td>
+                </tr>
+                <tr class="grand-total">
+                  <td>÷ 12 = per month</td>
+                  <td class="line-amount" id="amortMonthlyTotal">{{ formatSignedCurrency(amortizedMonthlyTotal) }}</td>
+                </tr>
+              </tbody>
+            </table>
+            @if (mode === 'rent' && matchesRent(amortizedMonthlyTotal)) {
+              <span class="match-badge">✓ Equals your monthly rent</span>
+            }
+          </details>
+        } @else {
+          <ng-container *ngTemplateOutlet="emptyState" />
+        }
+      </article>
+    </div>
+
+    <!-- 10 years from now: the 100% buyer's pledged investments -->
+    @if (showLookAhead && lookAheadStart && lookAheadEnd) {
+      <section class="card look-ahead" aria-labelledby="lookAheadHeading">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="lookAheadHeading">{{ lookAheadYears }} years from now</h3>
+            <p class="card-subtitle">Your pledged investments with 100% financing.</p>
+          </div>
+        </div>
+
+        <div class="look-ahead-side">
+          <p class="result-label">Pledged investments in {{ lookAheadYears }} years</p>
+          @if (hasGrowthReturn) {
+            <p class="look-ahead-value money" id="investmentsYear10">{{ formatWholeDollars(lookAheadEnd.investments) }}</p>
+            <p class="look-ahead-detail">
+              Started at {{ formatWholeDollars(lookAheadStart.investments) }} (20% of {{ formatWholeDollars(purchasePrice) }}),
+              {{ formatSignedWholeDollars(lookAheadEnd.investments - lookAheadStart.investments) }} at {{ pledgeGrowthReturn | number: "1.0-2" }}% a year
+            </p>
+          } @else {
+            <p class="look-ahead-value money" id="investmentsYear10">{{ formatWholeDollars(lookAheadStart.investments) }}</p>
+            <p class="look-ahead-detail" id="growthPrompt">
+              20% of {{ formatWholeDollars(purchasePrice) }}. Enter a "Left invested to grow" return
+              in Loan &amp; property to see how this could grow.
+            </p>
+          }
+          <p class="look-ahead-note">Stays pledged as collateral while the loan is outstanding.</p>
+        </div>
+
+        <div class="la-chart">
+          <div class="la-frame">
+            <div class="la-y-axis" aria-hidden="true">
+              @for (tick of lookAheadTicks; track tick) {
+                <span class="la-y-label" [style.bottom.%]="(tick / lookAheadTop) * 100">{{ formatCompactDollars(tick) }}</span>
+              }
+            </div>
+
+            <div class="la-plot" role="group" aria-label="Pledged investments by year. Hover or focus a year for its value; the Each year table lists them all.">
+              @for (tick of lookAheadTicks; track tick) {
+                <div class="la-grid" [style.bottom.%]="(tick / lookAheadTop) * 100"></div>
+              }
+              <div class="la-columns">
+                @for (bar of lookAheadBars; track bar.year) {
+                  <div class="la-year" tabindex="0" [class.is-active]="hoveredYear === bar.year"
+                    [attr.aria-label]="'Year ' + bar.year + ': pledged investments ' + formatWholeDollars(lookAheadRows[bar.year].investments)"
+                    (mouseenter)="hoveredYear = bar.year" (mouseleave)="hoveredYear = null"
+                    (focus)="hoveredYear = bar.year" (blur)="hoveredYear = null">
+                    <div class="la-bar is-investments" [style.height.%]="bar.investmentsHeight"></div>
+                  </div>
+                }
+              </div>
+
+              @if (hoveredRow; as row) {
+                <div class="la-tooltip" aria-hidden="true"
+                  [style.left.%]="((row.year + 0.5) / lookAheadBars.length) * 100"
+                  [class.align-start]="row.year < 2" [class.align-end]="row.year > lookAheadYears - 2">
+                  <p class="la-tooltip-title">{{ row.year === 0 ? 'Today' : 'Year ' + row.year }}</p>
+                  <p class="la-tooltip-row"><strong>{{ formatWholeDollars(row.investments) }}</strong></p>
+                  @if (row.year > 0) {
+                    <p class="la-tooltip-row">{{ formatSignedWholeDollars(row.investmentGrowth) }} that year</p>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="la-x-axis" aria-hidden="true">
+            @for (bar of lookAheadBars; track bar.year) {
+              <span>{{ bar.year }}</span>
+            }
+          </div>
+          <p class="la-axis-title" aria-hidden="true">Years from now</p>
+        </div>
+
+        <details class="breakdown">
+          <summary>Each year</summary>
+          <table class="breakdown-table look-ahead-table">
+            <thead>
+              <tr>
+                <th scope="col">Year</th>
+                <th scope="col">Pledged investments</th>
+                <th scope="col">Growth</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of lookAheadRows; track row.year) {
+                <tr>
+                  <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
+                  <td class="line-amount">{{ formatWholeDollars(row.investments) }}</td>
+                  <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.investmentGrowth) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </details>
+      </section>
+    }
+  } @else {
+    <!-- Rent tab only: fixed costs alone use up the rent, so no price fits -->
     <section class="card" id="fixedCostsNotice" role="status">
       <p class="empty-state">
         <strong>No price fits this rent.</strong>
         Costs that don't depend on the price already add up to
         {{ formatPrice(fixedCostsPerYear) }}/yr ({{ formatNumberWithCommas(fixedCostsPerYear / 12) }}/mo),
         which uses up your whole {{ formatNumberWithCommas(rentMonthlyPayment) }} rent:
-        <ng-container *ngFor="let item of fixedCostItems; let last = last">
+        @for (item of fixedCostItems; track item.label; let last = $last) {
           {{ item.label }} {{ formatPrice(item.amount) }}{{ last ? '.' : ' ·' }}
-        </ng-container>
+        }
         Lower these in Loan &amp; property to see a price.
       </p>
     </section>
-  </ng-template>
-
-  <div class="results" *ngIf="!showFixedCostsNotice; else fixedCostsNotice">
-    <!-- 100% financing, interest-only -->
-    <article class="card result-card" aria-labelledby="ioHeading">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title" id="ioHeading">100% financing</h3>
-          <p class="card-subtitle">Interest-only loan · no down payment</p>
-        </div>
-      </div>
-
-      <ng-container *ngIf="hasInput; else emptyState">
-        <ng-container *ngIf="mode === 'rent'; else ioMonthlyHeadline">
-          <p class="result-label">Max purchase price</p>
-          <p class="result-price money" id="purchasePrice">
-            {{ pledgeReturnTooHigh ? "No maximum" : formatWholeDollars(purchasePrice) }}
-          </p>
-        </ng-container>
-        <ng-template #ioMonthlyHeadline>
-          <p class="result-label">Monthly cost</p>
-          <p class="result-price money" id="ioMonthlyCost">{{ formatSignedCurrency(ioMonthlyCost) }}</p>
-        </ng-template>
-
-        <dl class="stat-list" *ngIf="!pledgeReturnTooHigh">
-          <div class="stat-row">
-            <dt>Pledge account (39% of price)</dt>
-            <dd id="pledgeAmount">{{ formatWholeDollars(pledgeAmount) }}</dd>
-          </div>
-          <div class="stat-row">
-            <dt>Pledge income per year</dt>
-            <dd id="incomeFromPledge">{{ formatWholeDollars(incomeFromPledge) }}</dd>
-          </div>
-          <div class="stat-row">
-            <dt>Tax savings per year</dt>
-            <dd id="taxSavings">{{ formatWholeDollars(taxSavings) }}</dd>
-          </div>
-        </dl>
-
-        <details class="breakdown" *ngIf="!pledgeReturnTooHigh">
-          <summary>{{ breakdownSummary }}</summary>
-          <table class="breakdown-table">
-            <tbody>
-              <tr *ngFor="let line of interestOnlyBreakdown">
-                <td>
-                  <span class="line-label">{{ line.label }}</span>
-                  <span class="line-detail">{{ line.detail }}</span>
-                </td>
-                <td class="line-amount" [class.is-credit]="line.amount < 0">
-                  {{ formatSignedCurrency(line.amount) }}
-                </td>
-              </tr>
-              <tr class="total-row">
-                <td>Total per year</td>
-                <td class="line-amount">{{ formatSignedCurrency(interestOnlyYearlyTotal) }}</td>
-              </tr>
-              <tr class="grand-total">
-                <td>÷ 12 = per month</td>
-                <td class="line-amount" id="ioMonthlyTotal">{{ formatSignedCurrency(interestOnlyYearlyTotal / 12) }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <span class="match-badge" *ngIf="mode === 'rent' && matchesRent(interestOnlyYearlyTotal / 12)">✓ Equals your monthly rent</span>
-        </details>
-      </ng-container>
-    </article>
-
-    <!-- 80% financing, amortizing -->
-    <article class="card result-card" aria-labelledby="amortHeading">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title" id="amortHeading">80% financing</h3>
-          <p class="card-subtitle">30-year fixed loan · 20% down payment</p>
-        </div>
-      </div>
-
-      <ng-container *ngIf="hasInput; else emptyState">
-        <ng-container *ngIf="mode === 'rent'; else amortMonthlyHeadline">
-          <p class="result-label">Max purchase price</p>
-          <p class="result-price money" id="downPaymentPurchasePrice">{{ formatWholeDollars(downPaymentPurchasePrice) }}</p>
-        </ng-container>
-        <ng-template #amortMonthlyHeadline>
-          <p class="result-label">Monthly cost</p>
-          <p class="result-price money" id="amortMonthlyCost">{{ formatSignedCurrency(amortMonthlyCost) }}</p>
-        </ng-template>
-
-        <dl class="stat-list">
-          <div class="stat-row">
-            <dt>Down payment (20%)</dt>
-            <dd id="downPayment">{{ formatWholeDollars(downPayment) }}</dd>
-          </div>
-          <div class="stat-row">
-            <dt>Loan amount (80%)</dt>
-            <dd id="mortgageAmountDownPayment">{{ formatWholeDollars(mortgageAmountDownPayment) }}</dd>
-          </div>
-          <div class="stat-row">
-            <dt>Monthly principal &amp; interest</dt>
-            <dd id="monthlyPrincipalAndInterest">{{ formatNumberWithCommas(monthlyPrincipalAndInterest) }}</dd>
-          </div>
-          <div class="stat-row">
-            <dt>Tax savings per year</dt>
-            <dd id="downPaymentTaxSavings">{{ formatWholeDollars(downPaymentTaxSavings) }}</dd>
-          </div>
-        </dl>
-
-        <details class="breakdown">
-          <summary>{{ breakdownSummary }}</summary>
-          <table class="breakdown-table">
-            <tbody>
-              <tr *ngFor="let line of amortizedBreakdown">
-                <td>
-                  <span class="line-label">{{ line.label }}</span>
-                  <span class="line-detail">{{ line.detail }}</span>
-                </td>
-                <td class="line-amount" [class.is-credit]="line.amount < 0">
-                  {{ formatSignedCurrency(line.amount) }}
-                </td>
-              </tr>
-              <tr class="total-row">
-                <td>Total per year</td>
-                <td class="line-amount" id="amortYearlyTotal">{{ formatSignedCurrency(amortizedYearlyTotal) }}</td>
-              </tr>
-              <tr class="grand-total">
-                <td>÷ 12 = per month</td>
-                <td class="line-amount" id="amortMonthlyTotal">{{ formatSignedCurrency(amortizedMonthlyTotal) }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <span class="match-badge" *ngIf="mode === 'rent' && matchesRent(amortizedMonthlyTotal)">✓ Equals your monthly rent</span>
-        </details>
-      </ng-container>
-    </article>
-  </div>
+  }
 
   <ng-template #emptyState>
     <p class="empty-state">

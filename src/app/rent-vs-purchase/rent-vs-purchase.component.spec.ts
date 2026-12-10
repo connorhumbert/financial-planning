@@ -466,7 +466,7 @@ describe('RentVsPurchaseComponent', () => {
         const without = component.purchasePrice;
 
         component.hoaDues = 3600;
-        component.onRentMonthlyPaymentChange('');
+        component.onRentMonthlyPaymentChange();
 
         expect(component.purchasePrice).toBeLessThan(without);
       });
@@ -516,7 +516,7 @@ describe('RentVsPurchaseComponent', () => {
       const atFour = component.purchasePrice;
 
       component.pledgeReturn = 5;
-      component.onRentMonthlyPaymentChange('');
+      component.onRentMonthlyPaymentChange();
 
       expect(component.purchasePrice).toBeGreaterThan(atFour);
     });
@@ -539,7 +539,7 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.purchasePrice).toBe(0);
 
       component.pledgeReturn = 30;
-      component.onRentMonthlyPaymentChange('');
+      component.onRentMonthlyPaymentChange();
 
       expect(component.pledgeReturnTooHigh).toBeFalse();
       expect(component.purchasePrice).toBeGreaterThan(0);
@@ -590,11 +590,16 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.incrementOptions).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50]);
     });
 
-    it('updates from the dropdown and recalculates', () => {
+    it('updates from the dropdown and recalculates', async () => {
+      await fixture.whenStable();
       setRent(4000);
       const before = component.taxSavings;
 
-      component.onIncrementChange({ target: { value: '0' } } as unknown as Event);
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#taxBracket')!;
+      expect(select.selectedOptions[0].textContent?.trim()).toBe('30%'); // default shows as selected
+
+      select.selectedIndex = 0; // 0%
+      select.dispatchEvent(new Event('change'));
 
       expect(component.taxBracket).toBe(0);
       expect(component.taxSavings).toBe(0);
@@ -664,7 +669,7 @@ describe('RentVsPurchaseComponent', () => {
     it('leaves out $0 optional lines', () => {
       component.maintenance = null;
       component.hoaDues = null;
-      component.onRentMonthlyPaymentChange('');
+      component.onRentMonthlyPaymentChange();
 
       expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('HOA dues');
       expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('Maintenance');
@@ -795,7 +800,7 @@ describe('RentVsPurchaseComponent', () => {
       setRent(4000);
       fixture.detectChanges();
       const el: HTMLElement = fixture.nativeElement;
-      const tables = Array.from(el.querySelectorAll('.breakdown-table'));
+      const tables = Array.from(el.querySelectorAll('.result-card .breakdown-table'));
       const totalLabels = (table: Element) =>
         Array.from(table.querySelectorAll('.total-row td:first-child, .grand-total td:first-child'))
           .map(td => td.textContent?.trim());
@@ -983,7 +988,8 @@ describe('RentVsPurchaseComponent', () => {
       component.onCostInput(component.realEstateTax, 'percent', 2);
       expect(component.amortMonthlyCost).toBeGreaterThan(before);
 
-      component.onIncrementChange({ target: { value: '0' } } as unknown as Event);
+      component.taxBracket = 0;
+      component.recalculate(); // what the tax bracket dropdown's (ngModelChange) calls
       expect(component.taxSavings).toBe(0);
     });
 
@@ -1180,6 +1186,166 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(el.querySelector('#fixedCostsNotice')).toBeNull();
       expect(el.querySelectorAll('.result-price').length).toBe(2);
+    });
+  });
+
+  describe('10 years from now (look-ahead)', () => {
+    function usePrice(price: number): void {
+      component.setMode('price');
+      component.homePrice = price;
+      component.recalculate();
+    }
+
+    it('leaves "left invested to grow" empty by default, so the investments stay flat', () => {
+      expect(component.pledgeGrowthReturn).toBeNull();
+      usePrice(500_000);
+
+      expect(component.hasGrowthReturn).toBeFalse();
+      expect(component.showLookAhead).toBeTrue();
+      expect(component.lookAheadRows.length).toBe(11);
+      component.lookAheadRows.forEach(row => expect(row.investments).toBeCloseTo(100_000, 6));
+    });
+
+    it('compounds 20% of the price yearly at the growth return', () => {
+      component.pledgeGrowthReturn = 3;
+      usePrice(500_000);
+      const rows = component.lookAheadRows;
+
+      expect(rows[0].investments).toBeCloseTo(100_000, 6);
+      expect(rows[10].investments).toBeCloseTo(134_391.64, 2);
+      for (let i = 1; i < rows.length; i++) {
+        expect(rows[i].investmentGrowth).toBeCloseTo(rows[i - 1].investments * 0.03, 6);
+      }
+    });
+
+    it("starts from 20% of the 100% scenario's solved price in rent mode", () => {
+      setRent(4000);
+      const [today] = component.lookAheadRows;
+
+      expect(today.investments).toBeCloseTo(component.purchasePriceExact * 0.2, 6);
+    });
+
+    it('raising the return paid toward the monthly cost raises the starting investments (rent mode)', () => {
+      setRent(4000);
+      const before = component.lookAheadRows[0].investments;
+
+      component.pledgeReturn = 5;
+      component.recalculate();
+
+      expect(component.lookAheadRows[0].investments).toBeGreaterThan(before);
+    });
+
+    it('never changes the prices, monthly costs or breakdowns', () => {
+      setRent(4000);
+      const rentMode = () => [component.purchasePrice, component.downPaymentPurchasePrice,
+        component.interestOnlyBreakdown, component.amortizedBreakdown];
+      const rentBefore = rentMode();
+      component.pledgeGrowthReturn = 7;
+      component.recalculate();
+      expect(rentMode()).toEqual(rentBefore);
+
+      component.pledgeGrowthReturn = null;
+      usePrice(500_000);
+      const priceBefore = [component.ioMonthlyCost, component.amortMonthlyCost];
+      component.pledgeGrowthReturn = 7;
+      component.recalculate();
+      expect([component.ioMonthlyCost, component.amortMonthlyCost]).toEqual(priceBefore);
+    });
+
+    it('adds both slices into the total return', () => {
+      expect(component.totalPledgeReturn).toBe(4);
+      component.pledgeGrowthReturn = 3;
+      expect(component.totalPledgeReturn).toBe(7);
+    });
+
+    it('is hidden before any input and when the pledge return is too high', () => {
+      expect(component.showLookAhead).toBeFalse();
+      setRent(4000);
+      expect(component.showLookAhead).toBeTrue();
+
+      component.pledgeReturn = 40;
+      component.recalculate();
+      expect(component.showLookAhead).toBeFalse();
+    });
+
+    it('uses clean y-axis steps that reach past the largest value', () => {
+      component.pledgeGrowthReturn = 3;
+      usePrice(500_000);
+      const max = Math.max(...component.lookAheadRows.map(r => r.investments));
+
+      expect(component.lookAheadTicks[0]).toBe(0);
+      expect(component.lookAheadTop).toBeGreaterThanOrEqual(max);
+      expect(component.lookAheadTicks[component.lookAheadTicks.length - 1]).toBe(component.lookAheadTop);
+      component.lookAheadBars.forEach(bar => {
+        expect(bar.investmentsHeight).toBeLessThanOrEqual(100);
+      });
+    });
+
+    describe('page', () => {
+      const el = () => fixture.nativeElement as HTMLElement;
+      const text = (selector: string) => el().querySelector(selector)?.textContent?.trim();
+
+      function typeInto(input: HTMLInputElement, value: string): void {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      }
+
+      it('is not shown until there is input', () => {
+        expect(el().querySelector('.look-ahead')).toBeNull();
+      });
+
+      it('shows only the 100% pledged investments, with no 80% comparison', () => {
+        setRent(4000);
+        fixture.detectChanges();
+
+        expect(el().querySelector('#equityYear10')).toBeNull();
+        expect(text('.look-ahead')).not.toContain('equity');
+        expect(el().querySelectorAll('.look-ahead-table th').length).toBe(3);
+      });
+
+      it('shows a prompt until a growth return is entered, then the year-10 value', async () => {
+        await fixture.whenStable();
+        setRent(4000);
+        fixture.detectChanges();
+
+        expect(text('#growthPrompt')).toContain('Left invested to grow');
+        expect(el().querySelectorAll('.la-bar').length).toBe(11);
+
+        typeInto(el().querySelector<HTMLInputElement>('#pledgeGrowthReturn')!, '3');
+
+        expect(el().querySelector('#growthPrompt')).toBeNull();
+        expect(text('#investmentsYear10'))
+          .toBe(component.formatWholeDollars(component.purchasePriceExact * 0.2 * Math.pow(1.03, 10)));
+        expect(text('#pledgeTotal')).toContain('= 7% total yearly return');
+
+        typeInto(el().querySelector<HTMLInputElement>('#pledgeGrowthReturn')!, '');
+        expect(el().querySelector('#growthPrompt')).not.toBeNull();
+      });
+
+      it('shows a tooltip for the year under the pointer or keyboard focus', () => {
+        setRent(4000);
+        fixture.detectChanges();
+        const years = el().querySelectorAll<HTMLElement>('.la-year');
+
+        years[10].dispatchEvent(new Event('mouseenter'));
+        fixture.detectChanges();
+        expect(text('.la-tooltip-title')).toBe('Year 10');
+
+        years[10].dispatchEvent(new Event('mouseleave'));
+        years[0].dispatchEvent(new Event('focus'));
+        fixture.detectChanges();
+        expect(text('.la-tooltip-title')).toBe('Today');
+      });
+
+      it('is hidden along with the results when fixed costs use up the rent', () => {
+        component.maintenance = 60_000;
+        setRent(4000);
+        fixture.detectChanges();
+
+        expect(el().querySelector('#fixedCostsNotice')).not.toBeNull();
+        expect(el().querySelector('.look-ahead')).toBeNull();
+      });
     });
   });
 });
