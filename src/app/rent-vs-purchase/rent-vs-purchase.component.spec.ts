@@ -616,11 +616,36 @@ describe('RentVsPurchaseComponent', () => {
       ]);
     });
 
-    it('80% financing: monthly lines total the rent', () => {
-      expectWithin(component.amortizedMonthlyTotal, 4000, 0.05);
+    it('80% financing: yearly lines total 12 × rent', () => {
+      expectWithin(component.amortizedYearlyTotal / 12, 4000, 0.05);
+      expect(component.amortizedMonthlyTotal).toBe(component.amortizedYearlyTotal / 12);
+      expect(component.amortizedBreakdown.map(line => line.label)).toEqual([
+        'Principal & interest', 'Property tax', 'Home insurance', 'Maintenance', 'HOA dues', 'Tax savings',
+      ]);
+    });
+
+    it('80% financing: P&I line is the monthly payment × 12', () => {
       const pAndI = component.amortizedBreakdown.find(line => line.label === 'Principal & interest')!;
-      expectWithin(pAndI.amount, monthlyPayment(component.mortgageAmountDownPayment, 6), 0.001);
-      expectWithin(component.monthlyPrincipalAndInterest, pAndI.amount, 0.001);
+      expectWithin(pAndI.amount, monthlyPayment(component.mortgageAmountDownPayment, 6) * 12, 0.001);
+      expectWithin(component.monthlyPrincipalAndInterest, pAndI.amount / 12, 0.001);
+      expect(pAndI.detail).toContain(`${component.formatNumberWithCommas(component.monthlyPrincipalAndInterest)}/mo × 12`);
+    });
+
+    it('80% financing: other lines are yearly amounts', () => {
+      const amount = (label: string) => component.amortizedBreakdown.find(line => line.label === label)!.amount;
+      const price = component.downPaymentPurchasePrice;
+
+      expectWithin(amount('Property tax'), price * 0.01, 0.001);
+      expectWithin(amount('Home insurance'), price * 0.0025, 0.001);
+      expect(amount('Maintenance')).toBe(3000);
+      expect(amount('HOA dues')).toBe(2400);
+      expect(amount('Tax savings')).toBe(-component.downPaymentTaxSavings);
+    });
+
+    it('80% financing: tax savings is the only negative line', () => {
+      const credits = component.amortizedBreakdown.filter(line => line.amount < 0).map(line => line.label);
+
+      expect(credits).toEqual(['Tax savings']);
     });
 
     it('shows savings and income as negative amounts', () => {
@@ -682,6 +707,21 @@ describe('RentVsPurchaseComponent', () => {
       expect(el.querySelectorAll('.breakdown-table tr').length).toBeGreaterThan(10);
     });
 
+    it('lays out both breakdowns the same: yearly total, then ÷ 12', () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const tables = Array.from(el.querySelectorAll('.breakdown-table'));
+      const totalLabels = (table: Element) =>
+        Array.from(table.querySelectorAll('.total-row td:first-child, .grand-total td:first-child'))
+          .map(td => td.textContent?.trim());
+
+      expect(tables.length).toBe(2);
+      expect(totalLabels(tables[0])).toEqual(['Total per year', '÷ 12 = per month']);
+      expect(totalLabels(tables[1])).toEqual(['Total per year', '÷ 12 = per month']);
+      expect(text('#amortYearlyTotal')).toBe(component.formatSignedCurrency(component.amortizedYearlyTotal));
+    });
+
     it('shows "Varies by price" in the % / $ box that was not typed in', async () => {
       await fixture.whenStable();
       const el: HTMLElement = fixture.nativeElement;
@@ -728,6 +768,223 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(component.rate).toBe(1);
       expect(el.querySelector('.field-error')).toBeNull();
+    });
+  });
+
+  describe('purchase price calculator ("Start with a home price")', () => {
+    // Enter a purchase price on the price tab.
+    function setPrice(amount: number | null): void {
+      component.homePrice = amount;
+      component.recalculate();
+    }
+
+    beforeEach(() => {
+      component.setMode('price');
+    });
+
+    it('starts on the rent calculator', () => {
+      const fresh = TestBed.createComponent(RentVsPurchaseComponent).componentInstance;
+      expect(fresh.mode).toBe('rent');
+    });
+
+    it('shows nothing until a price is entered', () => {
+      setPrice(null);
+
+      expect(component.hasInput).toBeFalse();
+      expect(component.ioMonthlyCost).toBe(0);
+      expect(component.amortMonthlyCost).toBe(0);
+      expect(component.downPayment).toBe(0);
+    });
+
+    it('uses the entered price for both financing options', () => {
+      setPrice(500_000);
+
+      expect(component.purchasePrice).toBe(500_000);
+      expect(component.downPaymentPurchasePrice).toBe(500_000);
+      expect(component.pledgeAmount).toBe(195_000);            // 39%
+      expect(component.downPayment).toBe(100_000);             // 20%
+      expect(component.mortgageAmountDownPayment).toBe(400_000); // 80%
+    });
+
+    it('100% financing: matches the longhand monthly cost', () => {
+      component.taxBracket = 30;
+      setPrice(500_000);
+
+      // interest 30,000 + tax 5,000 + insurance 1,250 − tax savings 9,000 − pledge income 4,000
+      expect(component.taxSavings).toBe(9000);
+      expect(component.incomeFromPledge).toBe(4000);
+      expect(component.ioMonthlyCost).toBeCloseTo(23_250 / 12, 6); // $1,937.50
+    });
+
+    it('80% financing: matches the longhand monthly cost', () => {
+      component.taxBracket = 30;
+      setPrice(500_000);
+
+      // P&I on $400k + tax and insurance ÷ 12 − ($400k × 6% × 30%) ÷ 12
+      const expected = monthlyPayment(400_000, 6) + 5000 / 12 + 1250 / 12 - 7200 / 12;
+      expect(component.downPaymentTaxSavings).toBe(7200);
+      expectWithin(component.monthlyPrincipalAndInterest, monthlyPayment(400_000, 6), 0.001);
+      expectWithin(component.amortMonthlyCost, expected, 0.001);
+      expectWithin(component.amortizedYearlyTotal, expected * 12, 0.001);
+    });
+
+    it('is the reverse of the rent calculator', () => {
+      component.taxBracket = 30;
+      component.maintenance = 3000;
+      component.hoaDues = 2400;
+      component.setMode('rent');
+      setRent(4000);
+      const [ioPrice, amortPrice] = [component.purchasePrice, component.downPaymentPurchasePrice];
+
+      component.setMode('price');
+      setPrice(ioPrice);
+      expectWithin(component.ioMonthlyCost, 4000, 0.1);
+
+      setPrice(amortPrice);
+      expectWithin(component.amortMonthlyCost, 4000, 0.1);
+    });
+
+    it('caps tax savings at the $750k deductible mortgage limit', () => {
+      component.taxBracket = 30;
+      setPrice(1_000_000);
+
+      expect(component.taxSavings).toBe(13_500);              // $750k × 6% × 30%
+      expect(component.downPaymentTaxSavings).toBe(13_500);   // $800k loan, capped
+      // 60,000 + 10,000 + 2,500 − 13,500 − 8,000
+      expect(component.ioMonthlyCost).toBeCloseTo(51_000 / 12, 6);
+    });
+
+    it('includes $ costs, maintenance and HOA dues', () => {
+      component.taxBracket = 15;
+      component.realEstateTax = { mode: 'dollar', value: 7000 };
+      component.homeOwnerIns = { mode: 'dollar', value: 1800 };
+      component.maintenance = 5000;
+      component.hoaDues = 4200;
+      setPrice(600_000);
+
+      // 36,000 interest + 18,000 flat costs − 5,400 tax savings − 4,800 pledge income
+      expect(component.ioMonthlyCost).toBeCloseTo(43_800 / 12, 6);
+      const amortExpected = monthlyPayment(480_000, 6) + 18_000 / 12 - (480_000 * 0.06 * 0.15) / 12;
+      expectWithin(component.amortMonthlyCost, amortExpected, 0.001);
+    });
+
+    it('can go negative when pledge income is more than the costs, with no warning', () => {
+      component.taxBracket = 30;
+      component.pledgeReturn = 40;
+      setPrice(500_000);
+
+      // 30,000 + 5,000 + 1,250 − 9,000 − 40,000
+      expect(component.ioMonthlyCost).toBeCloseTo(-12_750 / 12, 6);
+      expect(component.pledgeReturnTooHigh).toBeFalse();
+    });
+
+    it('recalculates when a loan & property input changes', () => {
+      setPrice(500_000);
+      const before = component.amortMonthlyCost;
+
+      component.onCostInput(component.realEstateTax, 'percent', 2);
+      expect(component.amortMonthlyCost).toBeGreaterThan(before);
+
+      component.onIncrementChange({ target: { value: '0' } } as unknown as Event);
+      expect(component.taxSavings).toBe(0);
+    });
+
+    it('shares loan & property inputs with the rent calculator', () => {
+      component.rate = 7;
+      component.onCostInput(component.homeOwnerIns, 'dollar', 2000);
+      setPrice(500_000);
+
+      component.setMode('rent');
+
+      expect(component.rate).toBe(7);
+      expect(component.homeOwnerIns).toEqual({ mode: 'dollar', value: 2000 });
+    });
+
+    it('recalculates when switching tabs, keeping each tab\'s Step 1', () => {
+      component.setMode('rent');
+      setRent(4000);
+      const rentModePrice = component.purchasePrice;
+
+      component.setMode('price');
+      setPrice(500_000);
+      expect(component.purchasePrice).toBe(500_000);
+
+      component.setMode('rent');
+      expect(component.rentMonthlyPayment).toBe(4000);
+      expect(component.purchasePrice).toBe(rentModePrice);
+
+      component.setMode('price');
+      expect(component.homePrice).toBe(500_000);
+      expect(component.purchasePrice).toBe(500_000);
+    });
+
+    describe('page', () => {
+      const text = (selector: string) =>
+        (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
+
+      function typeInto(input: HTMLInputElement, value: string): void {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      }
+
+      // Start each page test from the rent tab and switch by clicking, like a user.
+      async function clickPriceTab(): Promise<HTMLElement> {
+        component.setMode('rent');
+        fixture.detectChanges();
+        const el: HTMLElement = fixture.nativeElement;
+        el.querySelector<HTMLButtonElement>('#priceTab')!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return el;
+      }
+
+      it('swaps Step 1 to a purchase price field', async () => {
+        const el = await clickPriceTab();
+
+        expect(component.mode).toBe('price');
+        expect(el.querySelector('#homePrice')).not.toBeNull();
+        expect(el.querySelector('#rentBase')).toBeNull();
+        expect(el.querySelector('#priceTab')!.getAttribute('aria-selected')).toBe('true');
+        expect(el.querySelector('#rentTab')!.getAttribute('aria-selected')).toBe('false');
+        expect(text('.results')).toContain('Enter a purchase price above');
+      });
+
+      it('shows the monthly cost of each option as the user types a price', async () => {
+        component.taxBracket = 30;
+        const el = await clickPriceTab();
+
+        typeInto(el.querySelector<HTMLInputElement>('#homePrice')!, '500000');
+
+        expect(text('#ioMonthlyCost')).toBe('$1,937.50');
+        expect(text('#amortMonthlyCost')).toBe(component.formatSignedCurrency(component.amortMonthlyCost));
+        expect(text('#purchasePrice')).toBeUndefined();
+        expect(text('.results-heading')).toBe('Your monthly cost to own');
+        expect(text('.breakdown summary')).toBe('How this is calculated');
+        expect(el.querySelectorAll('.match-badge').length).toBe(0);
+      });
+
+      it('shows a negative cost, not the "too high" warning, for a large pledge return', async () => {
+        const el = await clickPriceTab();
+        typeInto(el.querySelector<HTMLInputElement>('#homePrice')!, '500000');
+        typeInto(el.querySelector<HTMLInputElement>('#pledgeReturn')!, '40');
+
+        expect(text('#ioMonthlyCost')).toBe('−$1,062.50');
+        expect(el.textContent).not.toContain('Use less than');
+      });
+
+      it('goes back to the rent calculator with its numbers intact', async () => {
+        component.setMode('rent');
+        setRent(4000);
+        const el = await clickPriceTab();
+
+        el.querySelector<HTMLButtonElement>('#rentTab')!.click();
+        fixture.detectChanges();
+
+        expect(el.querySelector('#rentBase')).not.toBeNull();
+        expect(text('#purchasePrice')).toBe('$953,488');
+        expect(text('#downPaymentPurchasePrice')).toBe('$862,427');
+      });
     });
   });
 });

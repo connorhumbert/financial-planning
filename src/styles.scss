@@ -366,3 +366,53 @@ select.input {
   font-size: 0.8125rem;
   font-weight: 600;
 }
+
+/* ---------- Segmented tabs (calculator switch) ---------- */
+
+.mode-tabs {
+  align-self: center;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.mode-tab {
+  padding: 9px 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mode-tab:hover {
+  color: var(--color-text);
+}
+
+.mode-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.mode-tab[aria-selected='true'] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+@media (max-width: 560px) {
+  .mode-tabs {
+    align-self: stretch;
+  }
+
+  .mode-tab {
+    flex: 1;
+    padding: 9px 12px;
+  }
+}
