@@ -1202,7 +1202,7 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(component.hasGrowthReturn).toBeFalse();
       expect(component.showLookAhead).toBeTrue();
-      expect(component.lookAheadRows.length).toBe(11);
+      expect(component.lookAheadRows.length).toBe(31);
       component.lookAheadRows.forEach(row => expect(row.investments).toBeCloseTo(100_000, 6));
     });
 
@@ -1213,6 +1213,7 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(rows[0].investments).toBeCloseTo(100_000, 6);
       expect(rows[10].investments).toBeCloseTo(134_391.64, 2);
+      expect(rows[30].investments).toBeCloseTo(242_726.25, 2);
       for (let i = 1; i < rows.length; i++) {
         expect(rows[i].investmentGrowth).toBeCloseTo(rows[i - 1].investments * 0.03, 6);
       }
@@ -1271,8 +1272,9 @@ describe('RentVsPurchaseComponent', () => {
     it('uses clean y-axis steps that reach past the largest value', () => {
       component.pledgeGrowthReturn = 3;
       usePrice(500_000);
-      const max = Math.max(...component.lookAheadRows.map(r => r.investments));
+      const max = Math.max(...component.lookAheadRows.slice(0, 11).map(r => r.investments));
 
+      expect(component.lookAheadBars.length).toBe(11);
       expect(component.lookAheadTicks[0]).toBe(0);
       expect(component.lookAheadTop).toBeGreaterThanOrEqual(max);
       expect(component.lookAheadTicks[component.lookAheadTicks.length - 1]).toBe(component.lookAheadTop);
@@ -1302,6 +1304,24 @@ describe('RentVsPurchaseComponent', () => {
         expect(el().querySelector('#equityYear10')).toBeNull();
         expect(text('.look-ahead')).not.toContain('equity');
         expect(el().querySelectorAll('.look-ahead .look-ahead-table th').length).toBe(3);
+      });
+
+      it('lists the first 10 years, then all 30 on request', () => {
+        setRent(4000);
+        fixture.detectChanges();
+        el().querySelector<HTMLDetailsElement>('.look-ahead details')!.open = true;
+        const bodyRows = () => el().querySelectorAll('.look-ahead .look-ahead-table tbody tr');
+
+        expect(bodyRows().length).toBe(11);
+        expect(el().querySelector('.look-ahead .is-highlight')?.textContent).toContain('10');
+        expect(text('#lookAheadToggle')).toBe('Show all 30 years');
+
+        el().querySelector<HTMLButtonElement>('#lookAheadToggle')!.click();
+        fixture.detectChanges();
+
+        expect(bodyRows().length).toBe(31);
+        expect(el().querySelectorAll('.la-bar').length).toBe(11);
+        expect(text('#lookAheadToggle')).toBe('Show first 10 years');
       });
 
       it('shows a prompt until a growth return is entered, then the year-10 value', async () => {

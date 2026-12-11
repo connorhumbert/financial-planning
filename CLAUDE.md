@@ -48,7 +48,7 @@ Every input change calls `recalculate()`, which sends the work to one of two pat
 
 Both paths then run `setScenarioStats()`, which computes the pledge, tax savings, loan amount and P&I. That calls `buildBreakdowns()`, which builds the "How this adds up to your rent" line items. In price mode, the breakdown totals ÷ 12 are the monthly costs shown.
 
-Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "10 years from now" card for years 0–10. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
+Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "10 years from now" card. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ. It builds years 0–30; the chart and headline show years 0–10, and the "Each year" table shows 10 rows by default and all 30 on request, like the 80% schedule. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
 
 Then it calls `buildAmortization()`, which builds the 80% side's "10 years from now" card (display only). It pays the 80% loan month by month (interest = balance × rate ÷ 12, the rest of the P&I payment goes to principal) and adds each 12 months into a row in `amortizationRows`, covering years 0–30. Equity = down payment + principal paid. It doesn't count any change in the home's value. The card shows a stacked equity chart for years 0–10, the 10-year totals, and an "Amortization schedule" table with 10 rows by default and all 30 on request. Year 1 for $800k at 6% matches calculator.net to the cent.
 

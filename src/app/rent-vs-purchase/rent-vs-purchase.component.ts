@@ -34,7 +34,8 @@ export interface BreakdownLine {
   amount: number; // negative for savings and income
 }
 
-// One year of the "10 years from now" look-ahead (end-of-year values).
+// One year of the 100% look-ahead (end-of-year values), years 0 to LOAN_TERM_YEARS;
+// the chart and headline show years 0 to LOOK_AHEAD_YEARS.
 export interface LookAheadRow {
   year: number;            // 0 = today
   investments: number;     // 100%: pledged investments (20% of price, compounding)
@@ -113,6 +114,7 @@ export class RentVsPurchaseComponent {
   lookAheadTicks: number[] = []; // y-axis values, bottom to top
   lookAheadTop = 0;              // y-axis maximum
   hoveredYear: number | null = null;
+  showFullLookAhead = false;
 
   // "10 years from now" for the 80% scenario: the loan's amortization schedule and
   // the home equity it builds (display only).
@@ -385,7 +387,12 @@ export class RentVsPurchaseComponent {
   }
 
   get lookAheadEnd(): LookAheadRow | undefined {
-    return this.lookAheadRows[this.lookAheadRows.length - 1];
+    return this.lookAheadRows[LOOK_AHEAD_YEARS];
+  }
+
+  // "Each year" table rows: the first 10 years, or the whole loan term.
+  get visibleLookAheadRows(): LookAheadRow[] {
+    return this.showFullLookAhead ? this.lookAheadRows : this.lookAheadRows.slice(0, LOOK_AHEAD_YEARS + 1);
   }
 
   get hoveredRow(): LookAheadRow | undefined {
@@ -406,13 +413,14 @@ export class RentVsPurchaseComponent {
   }
 
   // "10 years from now": the 100% buyer's pledged investments (20% of the price,
-  // compounding yearly at the growth return). Display only.
+  // compounding yearly at the growth return), built out to the loan term for the
+  // "Each year" table; the chart covers years 0 to LOOK_AHEAD_YEARS. Display only.
   private buildLookAhead(): void {
     const growth = (Number(this.pledgeGrowthReturn) || 0) / 100;
     const startInvestments = this.purchasePriceExact * PLEDGE_INVESTED_SHARE;
 
     const rows: LookAheadRow[] = [];
-    for (let year = 0; year <= LOOK_AHEAD_YEARS; year++) {
+    for (let year = 0; year <= LOAN_TERM_YEARS; year++) {
       const investments = startInvestments * Math.pow(1 + growth, year);
       const previous = rows[year - 1];
       rows.push({
@@ -423,11 +431,12 @@ export class RentVsPurchaseComponent {
     }
     this.lookAheadRows = rows;
 
-    const axis = this.axisFor(Math.max(...rows.map(r => r.investments)));
+    const chartRows = rows.slice(0, LOOK_AHEAD_YEARS + 1);
+    const axis = this.axisFor(Math.max(...chartRows.map(r => r.investments)));
     this.lookAheadTop = axis.top;
     this.lookAheadTicks = axis.ticks;
     this.lookAheadBars = axis.top > 0
-      ? rows.map(r => ({
+      ? chartRows.map(r => ({
         year: r.year,
         investmentsHeight: (Math.max(r.investments, 0) / axis.top) * 100,
       }))

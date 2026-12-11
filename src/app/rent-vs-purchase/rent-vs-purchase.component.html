@@ -502,8 +502,8 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (row of lookAheadRows; track row.year) {
-                    <tr>
+                  @for (row of visibleLookAheadRows; track row.year) {
+                    <tr [class.is-highlight]="row.year === lookAheadYears">
                       <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
                       <td class="line-amount">{{ formatWholeDollars(row.investments) }}</td>
                       <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.investmentGrowth) }}</td>
@@ -511,6 +511,10 @@
                   }
                 </tbody>
               </table>
+              <button type="button" class="link-button" id="lookAheadToggle"
+                [attr.aria-expanded]="showFullLookAhead" (click)="showFullLookAhead = !showFullLookAhead">
+                {{ showFullLookAhead ? 'Show first ' + lookAheadYears + ' years' : 'Show all ' + loanTermYears + ' years' }}
+              </button>
             </details>
           </section>
         } @else if (pledgeReturnTooHigh) {
