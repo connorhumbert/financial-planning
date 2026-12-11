@@ -50,7 +50,11 @@ Both paths then run `setScenarioStats()`, which computes the pledge, tax savings
 
 Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "10 years from now" card for years 0–10. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
 
-The bar chart is plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or a chart library, so its text stays full size on phones. It has a hover/focus tooltip per year, and an "Each year" table holds every value.
+Then it calls `buildAmortization()`, which builds the 80% side's "10 years from now" card (display only). It pays the 80% loan month by month (interest = balance × rate ÷ 12, the rest of the P&I payment goes to principal) and adds each 12 months into a row in `amortizationRows`, covering years 0–30. Equity = down payment + principal paid. It doesn't count any change in the home's value. The card shows a stacked equity chart for years 0–10, the 10-year totals, and an "Amortization schedule" table with 10 rows by default and all 30 on request. Year 1 for $800k at 6% matches calculator.net to the cent.
+
+The two "10 years from now" cards sit side by side in `.ten-year-row`, which reuses the `.results` grid: 100% on the left, 80% on the right, each under its own column. They share row heights through CSS subgrid, so their charts line up. When the 100% side has no maximum, a placeholder card (`#lookAheadUnavailable`) keeps the left slot, so the 80% card stays in its column.
+
+The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or a chart library, so their text stays full size on phones. Each has a hover/focus tooltip per year and a table that holds every value.
 
 ### Rules the code and tests depend on
 

@@ -47,6 +47,23 @@ export interface LookAheadBar {
   investmentsHeight: number;
 }
 
+// One year of the 80% loan's amortization schedule (end-of-year values).
+export interface AmortizationRow {
+  year: number;          // 0 = today
+  interest: number;      // interest paid during this year
+  principal: number;     // principal paid during this year
+  balance: number;       // loan balance left at year end
+  principalPaid: number; // principal paid since the start
+  equity: number;        // down payment + principal paid (no change in home value)
+}
+
+// One year's stacked bar in the equity chart; heights are % of the y-axis top.
+export interface EquityBar {
+  year: number;
+  downPaymentHeight: number;
+  principalHeight: number;
+}
+
 const LOAN_TERM_YEARS = 30;
 // 80% financing: 20% of the price is paid down, the rest is the loan.
 const DOWN_PAYMENT_SHARE = 0.20;
@@ -96,6 +113,17 @@ export class RentVsPurchaseComponent {
   lookAheadTicks: number[] = []; // y-axis values, bottom to top
   lookAheadTop = 0;              // y-axis maximum
   hoveredYear: number | null = null;
+
+  // "10 years from now" for the 80% scenario: the loan's amortization schedule and
+  // the home equity it builds (display only).
+  readonly loanTermYears = LOAN_TERM_YEARS;
+  amortizationRows: AmortizationRow[] = []; // years 0 to LOAN_TERM_YEARS
+  equityBars: EquityBar[] = [];             // years 0 to LOOK_AHEAD_YEARS
+  equityTicks: number[] = [];
+  equityTop = 0;
+  tenYearInterest = 0;                      // interest paid in years 1 to LOOK_AHEAD_YEARS
+  hoveredEquityYear: number | null = null;
+  showFullSchedule = false;
   // True when pledge income would cover all price-based costs (no maximum price)
   pledgeReturnTooHigh = false;
   // Highest pledge return (%) that still gives a maximum price at current settings
@@ -335,6 +363,7 @@ export class RentVsPurchaseComponent {
 
     this.buildBreakdowns(rate, bracket, pledgeReturn);
     this.buildLookAhead();
+    this.buildAmortization(rate);
   }
 
   // Total yearly return on the pledged 20%: both slices together.
@@ -394,21 +423,113 @@ export class RentVsPurchaseComponent {
     }
     this.lookAheadRows = rows;
 
-    // Y-axis: 4 clean steps from $0 up past the largest value
-    const max = Math.max(...rows.map(r => r.investments));
-    if (!(max > 0)) {
-      this.lookAheadTop = 0;
-      this.lookAheadTicks = [];
-      this.lookAheadBars = [];
-      return;
+    const axis = this.axisFor(Math.max(...rows.map(r => r.investments)));
+    this.lookAheadTop = axis.top;
+    this.lookAheadTicks = axis.ticks;
+    this.lookAheadBars = axis.top > 0
+      ? rows.map(r => ({
+        year: r.year,
+        investmentsHeight: (Math.max(r.investments, 0) / axis.top) * 100,
+      }))
+      : [];
+  }
+
+  // The 80% card shows once the 80% scenario has a real price.
+  get showEquity(): boolean {
+    return this.hasInput && this.downPaymentPurchasePriceExact > 0 && this.equityTop > 0;
+  }
+
+  // The bottom row shows when either "10 years from now" card has something to show.
+  get showTenYearRow(): boolean {
+    return this.showLookAhead || this.showEquity;
+  }
+
+  get equityStart(): AmortizationRow | undefined {
+    return this.amortizationRows[0];
+  }
+
+  get equityEnd(): AmortizationRow | undefined {
+    return this.amortizationRows[LOOK_AHEAD_YEARS];
+  }
+
+  get hoveredEquityRow(): AmortizationRow | undefined {
+    return this.hoveredEquityYear == null ? undefined : this.amortizationRows[this.hoveredEquityYear];
+  }
+
+  // Schedule table rows: the first 10 years, or the whole loan term.
+  get visibleScheduleRows(): AmortizationRow[] {
+    return this.showFullSchedule ? this.amortizationRows : this.amortizationRows.slice(0, LOOK_AHEAD_YEARS + 1);
+  }
+
+  get visibleScheduleYears(): number {
+    return this.showFullSchedule ? LOAN_TERM_YEARS : LOOK_AHEAD_YEARS;
+  }
+
+  // Interest and principal added up over the rows the schedule table shows.
+  get scheduleTotals(): { interest: number; principal: number } {
+    return this.visibleScheduleRows.reduce(
+      (sum, row) => ({ interest: sum.interest + row.interest, principal: sum.principal + row.principal }),
+      { interest: 0, principal: 0 },
+    );
+  }
+
+  // "10 years from now" for the 80% scenario: the loan paid month by month
+  // (interest = balance × rate ÷ 12, the rest of the payment is principal), added
+  // up into years. Equity = down payment + principal paid; it doesn't count any
+  // change in the home's value. Display only.
+  private buildAmortization(rate: number): void {
+    const price = this.downPaymentPurchasePriceExact;
+    const loan = price * (1 - DOWN_PAYMENT_SHARE);
+    const downPayment = price * DOWN_PAYMENT_SHARE;
+    const monthlyRate = rate / 12;
+    const payment = this.monthlyPrincipalAndInterest;
+
+    const rows: AmortizationRow[] = [
+      { year: 0, interest: 0, principal: 0, balance: loan, principalPaid: 0, equity: downPayment },
+    ];
+    let balance = loan;
+    for (let year = 1; year <= LOAN_TERM_YEARS; year++) {
+      let interest = 0;
+      let principal = 0;
+      for (let month = 0; month < 12; month++) {
+        const monthInterest = balance * monthlyRate;
+        interest += monthInterest;
+        principal += payment - monthInterest;
+        balance -= payment - monthInterest;
+      }
+      // The last payment can leave a fraction of a cent either way; show it as $0.
+      const shownBalance = Math.abs(balance) < 0.005 ? 0 : balance;
+      rows.push({
+        year,
+        interest,
+        principal,
+        balance: shownBalance,
+        principalPaid: loan - shownBalance,
+        equity: downPayment + loan - shownBalance,
+      });
     }
+    this.amortizationRows = rows;
+    this.tenYearInterest = rows.slice(1, LOOK_AHEAD_YEARS + 1).reduce((sum, row) => sum + row.interest, 0);
+
+    const chartRows = rows.slice(0, LOOK_AHEAD_YEARS + 1);
+    const axis = this.axisFor(Math.max(...chartRows.map(r => r.equity)));
+    this.equityTop = axis.top;
+    this.equityTicks = axis.ticks;
+    this.equityBars = axis.top > 0
+      ? chartRows.map(r => ({
+        year: r.year,
+        downPaymentHeight: (downPayment / axis.top) * 100,
+        principalHeight: (Math.max(r.principalPaid, 0) / axis.top) * 100,
+      }))
+      : [];
+  }
+
+  // Y-axis: 4 clean steps from $0 up past the largest value (top 0 if nothing to show).
+  private axisFor(max: number): { top: number; ticks: number[] } {
+    if (!(max > 0)) return { top: 0, ticks: [] };
     const step = this.niceStep(max / 4);
-    this.lookAheadTop = Math.ceil(max / step) * step;
-    this.lookAheadTicks = Array.from({ length: Math.round(this.lookAheadTop / step) + 1 }, (_, i) => i * step);
-    this.lookAheadBars = rows.map(r => ({
-      year: r.year,
-      investmentsHeight: (Math.max(r.investments, 0) / this.lookAheadTop) * 100,
-    }));
+    const top = Math.ceil(max / step) * step;
+    return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
   }
 
   // Smallest of 1, 2, 2.5, 5 × 10^n that is at least `raw`.

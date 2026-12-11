@@ -447,8 +447,27 @@ select.input {
 
 /* ---------- 10 years from now ---------- */
 
+/* Both cards share row heights (header, summary, chart, rest), so the charts line up */
+.ten-year-card {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr); /* lets the schedule table scroll instead of widening the card */
+  row-gap: 0;
+  align-content: start;
+}
+
+.ten-year-card > * {
+  align-self: start;
+}
+
 .look-ahead {
   --series-investments: var(--color-accent);
+}
+
+.equity {
+  --series-down: var(--color-border-strong);
+  --series-principal: var(--color-success);
 }
 
 .look-ahead-side {
@@ -546,6 +565,37 @@ select.input {
 
 .la-bar.is-investments { background: var(--series-investments); }
 
+/* Stacked bar: the top segment gets the rounded corners */
+.la-stack {
+  flex: 0 1 24px;
+  min-width: 3px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.la-seg:first-child { border-radius: 4px 4px 0 0; }
+.la-seg.is-down, .la-swatch.is-down { background: var(--series-down); }
+.la-seg.is-principal, .la-swatch.is-principal { background: var(--series-principal); }
+
+.la-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 8px 0 0 48px;
+}
+
+.la-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
 .la-tooltip {
   position: absolute;
   top: 0;
@@ -613,11 +663,50 @@ select.input {
   text-align: left;
 }
 
-.look-ahead .breakdown {
+.ten-year-card .breakdown {
   margin-top: 20px;
 }
 
+.equity-stats {
+  margin-top: 20px;
+}
+
+/* Amortization schedule: 5 money columns, so tighter cells, scrolling if still too wide */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.schedule-table th,
+.schedule-table td {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.schedule-table th:first-child,
+.schedule-table td:first-child { padding-left: 16px; white-space: nowrap; }
+.schedule-table th:last-child,
+.schedule-table td:last-child { padding-right: 16px; }
+
+.schedule-table .is-highlight td {
+  background: var(--color-success-soft);
+  font-weight: 650;
+}
+
+.link-button {
+  margin: 4px 16px 12px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.link-button:hover { color: var(--color-accent-strong); }
+.link-button:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+
 @media (max-width: 480px) {
   .la-y-axis { flex-basis: 40px; }
-  .la-x-axis, .la-axis-title { margin-left: 40px; }
+  .la-x-axis, .la-axis-title, .la-legend { margin-left: 40px; }
 }
