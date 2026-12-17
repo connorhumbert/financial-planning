@@ -13,7 +13,7 @@ Each mode compares two financing scenarios side by side:
 
 1. **100% financing, interest-only**: models Merrill Lynch / Bank of America **Mortgage 100**. The buyer finances the full price and pledges securities held in a Merrill account as collateral instead of selling them for a cash down payment. The model uses a pledge account of 39% of the price (`PLEDGE_ACCOUNT_SHARE`). The buyer keeps earning a yearly return on the 20% of the price they didn't pay down (`PLEDGE_INVESTED_SHARE`). The UI splits that return into two separate slices:
    - **Paid toward monthly cost** (`pledgeReturn`, default 4%): this "pledge income" is subtracted from the cost, so it feeds the max-price solve.
-   - **Left invested to grow** (`pledgeGrowthReturn`, default empty): this compounds yearly in the "10 years from now" look-ahead only. It never changes a price or a monthly cost.
+   - **Left invested to grow** (`pledgeGrowthReturn`, default empty): this compounds yearly in the "30 years from now" look-ahead and Net worth only. It never changes a price or a monthly cost.
 2. **80% financing, amortizing**: a conventional 20% down payment with a 30-year fixed principal-and-interest loan on the other 80%.
 
 ## Commands
@@ -48,11 +48,19 @@ Every input change calls `recalculate()`, which sends the work to one of two pat
 
 Both paths then run `setScenarioStats()`, which computes the pledge, tax savings, loan amount and P&I. That calls `buildBreakdowns()`, which builds the "How this adds up to your rent" line items. In price mode, the breakdown totals ÷ 12 are the monthly costs shown.
 
-Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "10 years from now" card. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ. It builds years 0–30; the chart and headline show years 0–10, and the "Each year" table shows 10 rows by default and all 30 on request, like the 80% schedule. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
+Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "30 years from now" card. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ, for years 0–30 (`LOAN_TERM_YEARS`). The chart, headline and "Each year" table all cover the full 30 years, with no show-more toggle. The user asked for no "10 years" anywhere. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
 
-Then it calls `buildAmortization()`, which builds the 80% side's "10 years from now" card (display only). It pays the 80% loan month by month (interest = balance × rate ÷ 12, the rest of the P&I payment goes to principal) and adds each 12 months into a row in `amortizationRows`, covering years 0–30. Equity = down payment + principal paid. It doesn't count any change in the home's value. The card shows a stacked equity chart for years 0–10, the 10-year totals, and an "Amortization schedule" table with 10 rows by default and all 30 on request. Year 1 for $800k at 6% matches calculator.net to the cent.
+Then it calls `buildAmortization()`, which builds the 80% side's "30 years from now" card (display only). It pays the 80% loan month by month (interest = balance × rate ÷ 12, the rest of the P&I payment goes to principal) and adds each 12 months into a row in `amortizationRows`, covering years 0–30. Equity = down payment + principal paid. It doesn't count any change in the home's value. The card shows a stacked equity chart for years 0–30, the 30-year totals (`totalInterest`), and an "Amortization schedule" table of all 30 years. Year 1 for $800k at 6% matches calculator.net to the cent.
 
-The two "10 years from now" cards sit side by side in `.ten-year-row`, which reuses the `.results` grid: 100% on the left, 80% on the right, each under its own column. They share row heights through CSS subgrid, so their charts line up. When the 100% side has no maximum, a placeholder card (`#lookAheadUnavailable`) keeps the left slot, so the 80% card stays in its column.
+Then it calls `buildNetWorth()`, which builds the "Net worth" cards (display only). Home value in 30 years = price × (1 + `homeGrowthRate`)³⁰, where `homeGrowthRate` is the "Home value growth" input in Loan & property (default empty).
+- **100% net worth** = home value + pledged investments in year 30 − the original loan (interest-only, so the full price).
+- **80% net worth** = home value − loan balance left (the loan is paid off by year 30, so $0).
+
+Each line is rounded to whole dollars, and the total is the sum of the rounded lines.
+
+The two "30 years from now" cards sit side by side in a `.future-row`, which reuses the `.results` grid: 100% on the left, 80% on the right, each under its own column. The two Net worth cards sit in a second `.future-row` below them, rendered from the `#netWorthCard` template. The `.future-card`s share row heights through CSS subgrid, so their charts line up. When the 100% side has no maximum, placeholder cards (`#lookAheadUnavailable`, `#netWorthUnavailable`) keep the left slots, so the 80% cards stay in their column.
+
+The 31-bar charts label the x-axis every 5 years (`xAxisLabel()`). Tooltips anchor to the plot edge near either end (`tooltipAlignStart()` / `tooltipAlignEnd()`).
 
 The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or a chart library, so their text stays full size on phones. Each has a hover/focus tooltip per year and a table that holds every value.
 

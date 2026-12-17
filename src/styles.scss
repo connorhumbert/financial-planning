@@ -445,10 +445,10 @@ select.input {
   color: var(--color-text-muted);
 }
 
-/* ---------- 10 years from now ---------- */
+/* ---------- 30 years from now, Net worth ---------- */
 
 /* Both cards share row heights (header, summary, chart, rest), so the charts line up */
-.ten-year-card {
+.future-card {
   display: grid;
   grid-row: span 4;
   grid-template-rows: subgrid;
@@ -457,7 +457,7 @@ select.input {
   align-content: start;
 }
 
-.ten-year-card > * {
+.future-card > * {
   align-self: start;
 }
 
@@ -544,7 +544,7 @@ select.input {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0 3px; /* keeps each year's bar apart from the next on narrow screens */
+  padding: 0 1px; /* keeps each year's bar apart from the next, even 31 to a chart on a phone */
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   outline: none;
 }
@@ -663,12 +663,16 @@ select.input {
   text-align: left;
 }
 
-.ten-year-card .breakdown {
+.future-card .breakdown {
   margin-top: 20px;
 }
 
 .equity-stats {
   margin-top: 20px;
+}
+
+.net-worth-box {
+  padding-top: 5px;
 }
 
 /* Amortization schedule: 5 money columns, so tighter cells, scrolling if still too wide */

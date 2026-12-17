@@ -13,11 +13,11 @@ const MIN_INTEREST_RATE = 1;
 //   - paid toward the monthly cost (editable, default 4%): lowers the cost, and
 //     so feeds the max-price solve;
 //   - left invested to grow (editable, default empty): compounds yearly in the
-//     10-year look-ahead only, and never changes the price or the monthly cost.
+//     30-year look-ahead and Net worth only, and never changes the price or the
+//     monthly cost.
 const PLEDGE_ACCOUNT_SHARE = 0.39;
 const PLEDGE_INVESTED_SHARE = 0.20;
 const DEFAULT_PLEDGE_RETURN = 4; // % per year
-const LOOK_AHEAD_YEARS = 10;
 
 // A yearly housing cost shown as both a % of purchase price and a $ amount.
 // Whichever field the user edited last (`mode`) holds the real value; the other
@@ -34,8 +34,7 @@ export interface BreakdownLine {
   amount: number; // negative for savings and income
 }
 
-// One year of the 100% look-ahead (end-of-year values), years 0 to LOAN_TERM_YEARS;
-// the chart and headline show years 0 to LOOK_AHEAD_YEARS.
+// One year of the 100% look-ahead (end-of-year values), years 0 to LOAN_TERM_YEARS.
 export interface LookAheadRow {
   year: number;            // 0 = today
   investments: number;     // 100%: pledged investments (20% of price, compounding)
@@ -63,6 +62,13 @@ export interface EquityBar {
   year: number;
   downPaymentHeight: number;
   principalHeight: number;
+}
+
+// One line of a "Net worth" table (display only), in whole dollars.
+export interface NetWorthLine {
+  label: string;
+  detail: string;
+  amount: number; // negative for the loan still owed
 }
 
 const LOAN_TERM_YEARS = 30;
@@ -107,25 +113,34 @@ export class RentVsPurchaseComponent {
   // Yearly return (%) on the pledged 20% of the price, left invested to grow
   pledgeGrowthReturn: number | null = null;
 
-  // "10 years from now" look-ahead, rebuilt on every recalculation (display only)
-  readonly lookAheadYears = LOOK_AHEAD_YEARS;
+  // Yearly change (%) in the home's value; used only for Net worth (display only)
+  homeGrowthRate: number | null = null;
+
+  // "30 years from now" look-ahead, rebuilt on every recalculation (display only)
   lookAheadRows: LookAheadRow[] = [];
   lookAheadBars: LookAheadBar[] = [];
   lookAheadTicks: number[] = []; // y-axis values, bottom to top
   lookAheadTop = 0;              // y-axis maximum
   hoveredYear: number | null = null;
-  showFullLookAhead = false;
 
-  // "10 years from now" for the 80% scenario: the loan's amortization schedule and
+  // "30 years from now" for the 80% scenario: the loan's amortization schedule and
   // the home equity it builds (display only).
   readonly loanTermYears = LOAN_TERM_YEARS;
   amortizationRows: AmortizationRow[] = []; // years 0 to LOAN_TERM_YEARS
-  equityBars: EquityBar[] = [];             // years 0 to LOOK_AHEAD_YEARS
+  equityBars: EquityBar[] = [];
   equityTicks: number[] = [];
   equityTop = 0;
-  tenYearInterest = 0;                      // interest paid in years 1 to LOOK_AHEAD_YEARS
+  totalInterest = 0;                        // interest paid over the whole loan
   hoveredEquityYear: number | null = null;
-  showFullSchedule = false;
+
+  // "Net worth" in LOAN_TERM_YEARS years, per scenario (display only). Each line is
+  // whole dollars and the total is their sum, so the table adds up on screen.
+  ioHomeValue = 0;    // 100% home value in LOAN_TERM_YEARS years
+  amortHomeValue = 0; // 80% home value in LOAN_TERM_YEARS years
+  ioNetWorthLines: NetWorthLine[] = [];
+  ioNetWorth = 0;
+  amortNetWorthLines: NetWorthLine[] = [];
+  amortNetWorth = 0;
   // True when pledge income would cover all price-based costs (no maximum price)
   pledgeReturnTooHigh = false;
   // Highest pledge return (%) that still gives a maximum price at current settings
@@ -366,6 +381,7 @@ export class RentVsPurchaseComponent {
     this.buildBreakdowns(rate, bracket, pledgeReturn);
     this.buildLookAhead();
     this.buildAmortization(rate);
+    this.buildNetWorth();
   }
 
   // Total yearly return on the pledged 20%: both slices together.
@@ -375,6 +391,10 @@ export class RentVsPurchaseComponent {
 
   get hasGrowthReturn(): boolean {
     return (Number(this.pledgeGrowthReturn) || 0) !== 0;
+  }
+
+  get hasHomeGrowth(): boolean {
+    return (Number(this.homeGrowthRate) || 0) !== 0;
   }
 
   // The look-ahead shows once the 100% scenario has a real price.
@@ -387,12 +407,7 @@ export class RentVsPurchaseComponent {
   }
 
   get lookAheadEnd(): LookAheadRow | undefined {
-    return this.lookAheadRows[LOOK_AHEAD_YEARS];
-  }
-
-  // "Each year" table rows: the first 10 years, or the whole loan term.
-  get visibleLookAheadRows(): LookAheadRow[] {
-    return this.showFullLookAhead ? this.lookAheadRows : this.lookAheadRows.slice(0, LOOK_AHEAD_YEARS + 1);
+    return this.lookAheadRows[LOAN_TERM_YEARS];
   }
 
   get hoveredRow(): LookAheadRow | undefined {
@@ -405,6 +420,27 @@ export class RentVsPurchaseComponent {
     return `${rounded < 0 ? '−' : '+'}${this.formatWholeDollars(Math.abs(rounded))}`;
   }
 
+  // Whole dollars with a true minus sign when negative, e.g. "$5,000" or "−$5,000"
+  formatWholeDollarsSigned(value: number): string {
+    const rounded = Math.round(value);
+    return `${rounded < 0 ? '−' : ''}${this.formatWholeDollars(Math.abs(rounded))}`;
+  }
+
+  // Charts have one bar per year from 0 to LOAN_TERM_YEARS: label every 5th year
+  // so the labels don't run together, and keep the other slots empty.
+  xAxisLabel(year: number): string {
+    return year % 5 === 0 ? String(year) : '';
+  }
+
+  // Keep a chart tooltip inside the plot: near either edge, anchor it to that edge.
+  tooltipAlignStart(year: number): boolean {
+    return (year + 0.5) / (LOAN_TERM_YEARS + 1) < 0.2;
+  }
+
+  tooltipAlignEnd(year: number): boolean {
+    return (year + 0.5) / (LOAN_TERM_YEARS + 1) > 0.8;
+  }
+
   // Compact axis labels: "$0", "$50K", "$1.2M"
   formatCompactDollars(value: number): string {
     return value.toLocaleString('en-US', {
@@ -412,9 +448,8 @@ export class RentVsPurchaseComponent {
     });
   }
 
-  // "10 years from now": the 100% buyer's pledged investments (20% of the price,
-  // compounding yearly at the growth return), built out to the loan term for the
-  // "Each year" table; the chart covers years 0 to LOOK_AHEAD_YEARS. Display only.
+  // "30 years from now": the 100% buyer's pledged investments (20% of the price,
+  // compounding yearly at the growth return), years 0 to the loan term. Display only.
   private buildLookAhead(): void {
     const growth = (Number(this.pledgeGrowthReturn) || 0) / 100;
     const startInvestments = this.purchasePriceExact * PLEDGE_INVESTED_SHARE;
@@ -431,12 +466,11 @@ export class RentVsPurchaseComponent {
     }
     this.lookAheadRows = rows;
 
-    const chartRows = rows.slice(0, LOOK_AHEAD_YEARS + 1);
-    const axis = this.axisFor(Math.max(...chartRows.map(r => r.investments)));
+    const axis = this.axisFor(Math.max(...rows.map(r => r.investments)));
     this.lookAheadTop = axis.top;
     this.lookAheadTicks = axis.ticks;
     this.lookAheadBars = axis.top > 0
-      ? chartRows.map(r => ({
+      ? rows.map(r => ({
         year: r.year,
         investmentsHeight: (Math.max(r.investments, 0) / axis.top) * 100,
       }))
@@ -448,8 +482,8 @@ export class RentVsPurchaseComponent {
     return this.hasInput && this.downPaymentPurchasePriceExact > 0 && this.equityTop > 0;
   }
 
-  // The bottom row shows when either "10 years from now" card has something to show.
-  get showTenYearRow(): boolean {
+  // The "30 years from now" and "Net worth" rows show when either side has something to show.
+  get showLookAheadRow(): boolean {
     return this.showLookAhead || this.showEquity;
   }
 
@@ -458,31 +492,22 @@ export class RentVsPurchaseComponent {
   }
 
   get equityEnd(): AmortizationRow | undefined {
-    return this.amortizationRows[LOOK_AHEAD_YEARS];
+    return this.amortizationRows[LOAN_TERM_YEARS];
   }
 
   get hoveredEquityRow(): AmortizationRow | undefined {
     return this.hoveredEquityYear == null ? undefined : this.amortizationRows[this.hoveredEquityYear];
   }
 
-  // Schedule table rows: the first 10 years, or the whole loan term.
-  get visibleScheduleRows(): AmortizationRow[] {
-    return this.showFullSchedule ? this.amortizationRows : this.amortizationRows.slice(0, LOOK_AHEAD_YEARS + 1);
-  }
-
-  get visibleScheduleYears(): number {
-    return this.showFullSchedule ? LOAN_TERM_YEARS : LOOK_AHEAD_YEARS;
-  }
-
-  // Interest and principal added up over the rows the schedule table shows.
+  // Interest and principal added up over the whole loan.
   get scheduleTotals(): { interest: number; principal: number } {
-    return this.visibleScheduleRows.reduce(
+    return this.amortizationRows.reduce(
       (sum, row) => ({ interest: sum.interest + row.interest, principal: sum.principal + row.principal }),
       { interest: 0, principal: 0 },
     );
   }
 
-  // "10 years from now" for the 80% scenario: the loan paid month by month
+  // "30 years from now" for the 80% scenario: the loan paid month by month
   // (interest = balance × rate ÷ 12, the rest of the payment is principal), added
   // up into years. Equity = down payment + principal paid; it doesn't count any
   // change in the home's value. Display only.
@@ -518,19 +543,55 @@ export class RentVsPurchaseComponent {
       });
     }
     this.amortizationRows = rows;
-    this.tenYearInterest = rows.slice(1, LOOK_AHEAD_YEARS + 1).reduce((sum, row) => sum + row.interest, 0);
+    this.totalInterest = rows.reduce((sum, row) => sum + row.interest, 0);
 
-    const chartRows = rows.slice(0, LOOK_AHEAD_YEARS + 1);
-    const axis = this.axisFor(Math.max(...chartRows.map(r => r.equity)));
+    const axis = this.axisFor(Math.max(...rows.map(r => r.equity)));
     this.equityTop = axis.top;
     this.equityTicks = axis.ticks;
     this.equityBars = axis.top > 0
-      ? chartRows.map(r => ({
+      ? rows.map(r => ({
         year: r.year,
         downPaymentHeight: (downPayment / axis.top) * 100,
         principalHeight: (Math.max(r.principalPaid, 0) / axis.top) * 100,
       }))
       : [];
+  }
+
+  // "Net worth" in LOAN_TERM_YEARS years. Display only: never changes a price or cost.
+  //   100%: home value + pledged investments − the loan (interest-only, never paid down)
+  //   80%:  home value − the loan balance left (paid off by then, so $0)
+  // Home value = price × (1 + home value growth)^years.
+  private buildNetWorth(): void {
+    const growth = (Number(this.homeGrowthRate) || 0) / 100;
+    const grow = (price: number) => price * Math.pow(1 + growth, LOAN_TERM_YEARS);
+    const pct = (v: number | null) => `${Number((Number(v) || 0).toFixed(2))}%`;
+    const homeDetail = this.hasHomeGrowth ? `${pct(this.homeGrowthRate)} a year` : 'purchase price, no growth';
+    const total = (lines: NetWorthLine[]) => lines.reduce((sum, line) => sum + line.amount, 0);
+
+    const P = this.purchasePriceExact;
+    this.ioHomeValue = grow(P);
+    this.ioNetWorthLines = [
+      { label: 'Home value', detail: homeDetail, amount: Math.round(this.ioHomeValue) },
+      {
+        label: 'Pledged investments',
+        detail: `20% of price at ${pct(this.pledgeGrowthReturn)} a year`,
+        amount: Math.round(this.lookAheadEnd?.investments ?? 0),
+      },
+      { label: 'Loan balance', detail: 'interest-only, never paid down', amount: -Math.round(P) },
+    ];
+    this.ioNetWorth = total(this.ioNetWorthLines);
+
+    const Q = this.downPaymentPurchasePriceExact;
+    this.amortHomeValue = grow(Q);
+    this.amortNetWorthLines = [
+      { label: 'Home value', detail: homeDetail, amount: Math.round(this.amortHomeValue) },
+      {
+        label: 'Loan balance',
+        detail: `paid off in year ${LOAN_TERM_YEARS}`,
+        amount: -Math.round(this.equityEnd?.balance ?? 0) || 0, // `|| 0`: $0, not −$0
+      },
+    ];
+    this.amortNetWorth = total(this.amortNetWorthLines);
   }
 
   // Y-axis: 4 clean steps from $0 up past the largest value (top 0 if nothing to show).
