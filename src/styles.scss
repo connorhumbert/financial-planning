@@ -805,21 +805,37 @@ select.input {
   padding-top: 5px;
 }
 
-/* Amortization schedule: 5 money columns, so tighter cells, scrolling if still too wide */
+/* Amortization schedule (5 columns) and the price tab's Each year table (4 columns):
+   tighter cells, scrolling if still too wide */
 .table-scroll {
   overflow-x: auto;
 }
 
 .schedule-table th,
-.schedule-table td {
+.schedule-table td,
+.compact-table th,
+.compact-table td {
   padding-left: 8px;
   padding-right: 8px;
 }
 
 .schedule-table th:first-child,
-.schedule-table td:first-child { padding-left: 16px; white-space: nowrap; }
+.schedule-table td:first-child,
+.compact-table th:first-child,
+.compact-table td:first-child { padding-left: 16px; white-space: nowrap; }
 .schedule-table th:last-child,
-.schedule-table td:last-child { padding-right: 16px; }
+.schedule-table td:last-child,
+.compact-table th:last-child,
+.compact-table td:last-child { padding-right: 16px; }
+
+/* Headings may wrap ("Pledged / investments"), so 4 columns fit a phone */
+.compact-table th { white-space: normal; }
+
+/* Second line of a column heading, e.g. the "($130.00/mo)" under "Added" */
+.th-sub {
+  display: block;
+  font-weight: 500;
+}
 
 .look-ahead-table .is-highlight td {
   background: var(--color-success-soft);

@@ -2,6 +2,7 @@ import { Component, ElementRef, HostListener } from '@angular/core';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
+import { FEATURE_FLAGS, FeatureFlags } from '../feature-flags';
 import { MoneyInputDirective } from './money-input.directive';
 
 // Mortgage interest deduction applies to interest on up to this much mortgage debt
@@ -50,8 +51,9 @@ export interface BreakdownLine {
 // One year of the 100% look-ahead (end-of-year values), years 0 to LOAN_TERM_YEARS.
 export interface LookAheadRow {
   year: number;            // 0 = today
-  investments: number;     // 100%: pledged investments (20% of price, compounding)
-  investmentGrowth: number; // growth during this year
+  investments: number;     // 100%: pledged investments (20% of price, compounding, plus monthly additions)
+  added: number;           // monthly additions put in during this year (12 × monthlyPledgeAddition)
+  investmentGrowth: number; // market growth during this year, not counting what was added
 }
 
 // One year's bar in the look-ahead chart; height is % of the y-axis top.
@@ -103,6 +105,9 @@ export type CalculatorMode = 'rent' | 'price';
 export class RentVsPurchaseComponent {
   constructor(private readonly host: ElementRef<HTMLElement>) {}
 
+  // A copy, so a test can turn a flag on for one component.
+  features: FeatureFlags = { ...FEATURE_FLAGS };
+
   mode: CalculatorMode = 'rent';
   // Purchase price entered on the "Start with a home price" tab
   homePrice: number | null = null;
@@ -134,6 +139,11 @@ export class RentVsPurchaseComponent {
 
   // "30 years from now" look-ahead, rebuilt on every recalculation (display only)
   lookAheadRows: LookAheadRow[] = [];
+  // Price tab only: when 100% costs less per month than 80%, the difference is
+  // added to the pledged investments every month, automatically. It's the
+  // difference of the two monthly costs as shown (to the cent); $0 when 100% costs
+  // the same or more, and always $0 on the rent tab (both costs equal the rent).
+  monthlyPledgeAddition = 0;
   lookAheadBars: LookAheadBar[] = [];
   lookAheadTicks: number[] = []; // y-axis values, bottom to top
   lookAheadTop = 0;              // y-axis maximum
@@ -348,7 +358,10 @@ export class RentVsPurchaseComponent {
   // Headline numbers: whole dollars, e.g. "$953,488"
   formatWholeDollars(value: number | undefined | null): string {
     if (value == null) return '';
-    return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    // Anything that rounds to zero shows "$0", never "-$0" (e.g. −0.0000001 left
+    // over from floating-point subtraction).
+    const shown = Math.abs(value) < 0.5 ? 0 : value;
+    return shown.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   }
 
   // Prices in breakdown notes: cents only when there are any, e.g. "$953,488.37"
@@ -456,6 +469,7 @@ export class RentVsPurchaseComponent {
       this.downPaymentPurchasePriceExact * (1 - DOWN_PAYMENT_SHARE), rate * 100, LOAN_TERM_YEARS);
 
     this.buildBreakdowns(rate, bracket, pledgeReturn);
+    this.monthlyPledgeAddition = this.monthlySavingsInvested();
     this.buildLookAhead();
     this.buildAmortization(rate);
     this.buildNetWorth();
@@ -527,18 +541,38 @@ export class RentVsPurchaseComponent {
 
   // "30 years from now": the 100% buyer's pledged investments (20% of the price,
   // compounding yearly at the growth return), years 0 to the loan term. Display only.
+  // 80% monthly cost − 100% monthly cost, each rounded to the cent as shown, when
+  // 100% is cheaper on the price tab; otherwise $0.
+  private monthlySavingsInvested(): number {
+    if (this.mode !== 'price') return 0;
+    const cents = (v: number) => Math.round(v * 100);
+    return Math.max(cents(this.amortMonthlyCost) - cents(this.ioMonthlyCost), 0) / 100;
+  }
+
   private buildLookAhead(): void {
     const growth = (Number(this.pledgeGrowthReturn) || 0) / 100;
     const startInvestments = this.purchasePriceExact * PLEDGE_INVESTED_SHARE;
+    // Compounds monthly at the yearly rate ÷ 12, the same way the mortgage charges
+    // interest (so 5% a year earns 5% ÷ 12 each month, about 5.116% over a year).
+    const monthlyGrowth = growth / 12;
+    const monthlyAddition = this.monthlyPledgeAddition;
 
+    // The starting 20% and the monthly additions compound together. Additions go
+    // in at the end of each month and grow from then on.
+    let additions = 0; // the additions plus their growth so far
     const rows: LookAheadRow[] = [];
     for (let year = 0; year <= LOAN_TERM_YEARS; year++) {
-      const investments = startInvestments * Math.pow(1 + growth, year);
+      if (year > 0) {
+        for (let month = 0; month < 12; month++) additions = additions * (1 + monthlyGrowth) + monthlyAddition;
+      }
+      const investments = startInvestments * Math.pow(1 + monthlyGrowth, 12 * year) + additions;
       const previous = rows[year - 1];
+      const added = previous ? monthlyAddition * 12 : 0;
       rows.push({
         year,
         investments,
-        investmentGrowth: previous ? investments - previous.investments : 0,
+        added,
+        investmentGrowth: previous ? investments - previous.investments - added : 0,
       });
     }
     this.lookAheadRows = rows;
@@ -651,7 +685,9 @@ export class RentVsPurchaseComponent {
       { label: 'Home value', detail: homeDetail, amount: Math.round(this.ioHomeValue) },
       {
         label: 'Pledged investments',
-        detail: `20% of price at ${pct(this.pledgeGrowthReturn)} a year`,
+        detail: `20% of price at ${pct(this.pledgeGrowthReturn)} a year`
+          + (this.monthlyPledgeAddition > 0
+            ? ` + ${this.formatNumberWithCommas(this.monthlyPledgeAddition)}/mo added` : ''),
         amount: Math.round(this.lookAheadEnd?.investments ?? 0),
       },
       { label: 'Loan balance', detail: 'interest-only, never paid down', amount: -Math.round(P) },

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { FEATURE_FLAGS } from '../feature-flags';
 import { RentVsPurchaseComponent } from './rent-vs-purchase.component';
 
 // Standard amortized loan payment, computed independently of the component.
@@ -23,6 +24,13 @@ describe('RentVsPurchaseComponent', () => {
   function setRent(amount: number): void {
     component.rentBase = amount;
     component.onRentCostChange();
+  }
+
+  // A 0% tax bracket and no pledge income make 100% cost more per month than 80%
+  // on the price tab, so no monthly savings go into the pledged investments.
+  function noMonthlySavings(): void {
+    component.taxBracket = 0;
+    component.pledgeReturn = 0;
   }
 
   beforeEach(async () => {
@@ -1447,7 +1455,9 @@ describe('RentVsPurchaseComponent', () => {
 
     it('leaves "left invested to grow" empty by default, so the investments stay flat', () => {
       expect(component.pledgeGrowthReturn).toBeNull();
+      noMonthlySavings();
       usePrice(500_000);
+      expect(component.monthlyPledgeAddition).toBe(0);
 
       expect(component.hasGrowthReturn).toBeFalse();
       expect(component.showLookAhead).toBeTrue();
@@ -1455,17 +1465,30 @@ describe('RentVsPurchaseComponent', () => {
       component.lookAheadRows.forEach(row => expect(row.investments).toBeCloseTo(100_000, 6));
     });
 
-    it('compounds 20% of the price yearly at the growth return', () => {
+    it('compounds 20% of the price monthly at the growth return ÷ 12', () => {
       component.pledgeGrowthReturn = 3;
+      noMonthlySavings();
       usePrice(500_000);
       const rows = component.lookAheadRows;
+      expect(component.monthlyPledgeAddition).toBe(0);
 
       expect(rows[0].investments).toBeCloseTo(100_000, 6);
-      expect(rows[10].investments).toBeCloseTo(134_391.64, 2);
-      expect(rows[30].investments).toBeCloseTo(242_726.25, 2);
+      expect(rows[10].investments).toBeCloseTo(134_935.35, 2); // 100,000 × (1 + 0.03/12)^120
+      expect(rows[30].investments).toBeCloseTo(245_684.22, 2); // 100,000 × (1 + 0.03/12)^360
+      const yearly = Math.pow(1 + 0.03 / 12, 12) - 1;           // ≈ 3.042% a year
       for (let i = 1; i < rows.length; i++) {
-        expect(rows[i].investmentGrowth).toBeCloseTo(rows[i - 1].investments * 0.03, 6);
+        expect(rows[i].investmentGrowth).toBeCloseTo(rows[i - 1].investments * yearly, 6);
       }
+    });
+
+    it('compounds the way the mortgage charges interest: 5% earns 5% ÷ 12 a month', () => {
+      component.pledgeGrowthReturn = 5;
+      noMonthlySavings();
+      usePrice(500_000);
+      const [today, year1] = component.lookAheadRows;
+
+      expect(year1.investments / today.investments).toBeCloseTo(Math.pow(1 + 0.05 / 12, 12), 12);
+      expect(year1.investments / today.investments - 1).toBeCloseTo(0.051162, 6); // more than 5%
     });
 
     it("starts from 20% of the 100% scenario's solved price in rent mode", () => {
@@ -1532,9 +1555,15 @@ describe('RentVsPurchaseComponent', () => {
       });
     });
 
-    describe('page', () => {
+    // The card is behind the thirtyYearCards feature flag, off on the page. These
+    // tests turn it on, so its code stays tested for when the flag comes back.
+    describe('page (thirtyYearCards flag on)', () => {
       const el = () => fixture.nativeElement as HTMLElement;
       const text = (selector: string) => el().querySelector(selector)?.textContent?.trim();
+
+      beforeEach(() => {
+        component.features.thirtyYearCards = true;
+      });
 
       function typeInto(input: HTMLInputElement, value: string): void {
         input.value = value;
@@ -1552,19 +1581,16 @@ describe('RentVsPurchaseComponent', () => {
 
         expect(el().querySelector('#homeEquityYear30')?.closest('.look-ahead')).toBeFalsy();
         expect(text('.look-ahead')).not.toContain('equity');
-        expect(el().querySelectorAll('.look-ahead .look-ahead-table th').length).toBe(3);
       });
 
-      it('lists today plus all 30 years, with no show-more toggle', () => {
+      it('charts today plus all 30 years; its Each year table is in Net worth', () => {
         setRent(4000);
         fixture.detectChanges();
-        const bodyRows = el().querySelectorAll('.look-ahead .look-ahead-table tbody tr');
 
-        expect(bodyRows.length).toBe(31);
-        expect(el().querySelector('.look-ahead .is-highlight td')?.textContent).toBe('30');
-        expect(el().querySelector('.look-ahead .link-button')).toBeNull();
         expect(el().querySelectorAll('.la-bar').length).toBe(31);
         expect(text('#lookAheadHeading')).toBe('30 years from now');
+        expect(el().querySelector('.look-ahead .look-ahead-table')).toBeNull();
+        expect(el().querySelector('.look-ahead .link-button')).toBeNull();
       });
 
       it('labels the x-axis every 5 years', () => {
@@ -1589,8 +1615,9 @@ describe('RentVsPurchaseComponent', () => {
 
         expect(el().querySelector('#growthPrompt')).toBeNull();
         expect(text('#investmentsYear30'))
-          .toBe(component.formatWholeDollars(component.purchasePriceExact * 0.2 * Math.pow(1.03, 30)));
+          .toBe(component.formatWholeDollars(component.purchasePriceExact * 0.2 * Math.pow(1 + 0.03 / 12, 360)));
         expect(text('#pledgeTotal')).toContain('= 7% total yearly return');
+        expect(text('#pledgeTotal')).toContain('the second grows in Net worth below');
 
         typeInto(el().querySelector<HTMLInputElement>('#pledgeGrowthReturn')!, '');
         expect(el().querySelector('#growthPrompt')).not.toBeNull();
@@ -1741,9 +1768,14 @@ describe('RentVsPurchaseComponent', () => {
       });
     });
 
-    describe('page', () => {
+    // Behind the thirtyYearCards feature flag, like the 100% card above.
+    describe('page (thirtyYearCards flag on)', () => {
       const el = () => fixture.nativeElement as HTMLElement;
       const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+      beforeEach(() => {
+        component.features.thirtyYearCards = true;
+      });
 
       it('is not shown until there is input', () => {
         expect(el().querySelector('.equity')).toBeNull();
@@ -1773,15 +1805,23 @@ describe('RentVsPurchaseComponent', () => {
         expect(el().querySelectorAll('.equity .la-stack').length).toBe(31);
       });
 
-      it('lists today plus all 30 years in the schedule, with no show-more toggle', () => {
+      it('has no schedule table of its own: the Amortization schedule is in Net worth', () => {
         usePrice(1_000_000);
         fixture.detectChanges();
-        const bodyRows = el().querySelectorAll('.schedule-table tbody tr:not(.total-row)');
 
-        expect(bodyRows.length).toBe(31);
-        expect(text('#scheduleTotal')).toContain('Years 1–30');
-        expect(el().querySelector('.schedule-table .is-highlight td')?.textContent).toBe('30');
+        expect(el().querySelector('.equity .schedule-table')).toBeNull();
+        expect(el().querySelectorAll('.schedule-table').length).toBe(1);
         expect(el().querySelector('.equity .link-button')).toBeNull();
+      });
+
+      it('sits above the Net worth row when the flag is on', () => {
+        usePrice(1_000_000);
+        fixture.detectChanges();
+        const rows = el().querySelectorAll('.future-row');
+
+        expect(rows.length).toBe(2);
+        expect(rows[0].querySelector('.equity')).not.toBeNull();
+        expect(rows[1].id).toBe('netWorthRow');
       });
 
       it('never says "10 years" anywhere on the page', () => {
@@ -1832,6 +1872,209 @@ describe('RentVsPurchaseComponent', () => {
       });
     });
   });
+  describe('monthly savings invested (price tab)', () => {
+    function usePrice(price: number): void {
+      component.setMode('price');
+      component.homePrice = price;
+      component.recalculate();
+    }
+    const cents = (v: number) => Math.round(v * 100) / 100;
+
+    // $500,000 at 6%, 1% tax, 0.25% insurance, 30% bracket, 4% pledge return:
+    //   100%: (30,000 + 6,250 − 9,000 tax savings − 4,000 pledge income) ÷ 12 = $1,937.50
+    //   80%:  P&I on $400,000 + (6,250 − 7,200 tax savings) ÷ 12
+    function expected500k(): number {
+      const io = (30_000 + 6_250 - 9_000 - 4_000) / 12;
+      const amort = monthlyPayment(400_000, 6) + (6_250 - 400_000 * 0.06 * 0.3) / 12;
+      return Math.round((cents(amort) - cents(io)) * 100) / 100;
+    }
+
+    it('never shows "-$0" for a value that rounds to zero', () => {
+      expect(component.formatWholeDollars(-0.0000001)).toBe('$0');
+      expect(component.formatWholeDollars(-0.4)).toBe('$0');
+      expect(component.formatWholeDollars(-0.6)).toBe('-$1');
+      expect(component.formatWholeDollars(0.4)).toBe('$0');
+    });
+
+    it('longhand: $500,000 adds $381.54 a month, the difference of the two monthly costs', () => {
+      usePrice(500_000);
+
+      expect(component.ioMonthlyCost).toBeCloseTo(1937.5, 6);
+      expect(component.monthlyPledgeAddition).toBe(expected500k());
+      expect(component.monthlyPledgeAddition).toBe(381.54);
+      expect(component.monthlyPledgeAddition)
+        .toBeCloseTo(cents(component.amortMonthlyCost) - cents(component.ioMonthlyCost), 9);
+    });
+
+    it('with no growth return, the additions just add up: 12 × $381.54 a year', () => {
+      usePrice(500_000);
+      const rows = component.lookAheadRows;
+
+      expect(rows[0].added).toBe(0);
+      expect(rows[0].investments).toBeCloseTo(100_000, 6);
+      for (let year = 1; year <= 30; year++) {
+        expect(rows[year].added).toBeCloseTo(12 * 381.54, 6);
+        expect(rows[year].investmentGrowth).toBeCloseTo(0, 6);
+        expect(rows[year].investments).toBeCloseTo(100_000 + 381.54 * 12 * year, 6);
+      }
+      expect(rows[30].investments).toBeCloseTo(237_354.40, 2); // 100,000 + 381.54 × 360
+    });
+
+    it('grows the additions monthly at the growth return ÷ 12, like the starting 20%', () => {
+      component.pledgeGrowthReturn = 3;
+      usePrice(500_000);
+      const rows = component.lookAheadRows;
+      const d = 381.54;
+      const r = 0.03 / 12;
+      const futureValue = (months: number) => d * (Math.pow(1 + r, months) - 1) / r;
+
+      expect(rows[10].investments).toBeCloseTo(100_000 * (1 + r) ** 120 + futureValue(120), 6);
+      expect(rows[30].investments).toBeCloseTo(100_000 * (1 + r) ** 360 + futureValue(360), 6);
+    });
+
+    it('longhand: $1,000,000 at 5% with 5% growth (0% bracket, no pledge income) ends at $1,000,003', () => {
+      component.rate = 5;
+      component.taxBracket = 0;
+      component.pledgeReturn = null;
+      component.pledgeGrowthReturn = 5;
+      usePrice(1_000_000);
+      // 100%: (50,000 + 12,500) ÷ 12 = $5,208.33; 80%: P&I on $800,000 at 5% + $1,041.67 = $5,336.24
+      const r = 0.05 / 12;
+      const investments = 200_000 * (1 + r) ** 360 + 127.91 * ((1 + r) ** 360 - 1) / r;
+
+      expect(component.monthlyPledgeAddition).toBe(127.91);
+      expect(component.lookAheadRows[30].investments).toBeCloseTo(investments, 6);
+      // Home and loan cancel on the 100% side; $3 over the 80% side's $1,000,000 is
+      // the $127.91 being rounded to the cent.
+      expect(component.ioNetWorth).toBe(1_000_003);
+      expect(component.amortNetWorth).toBe(1_000_000);
+    });
+
+    it('each year adds up: last year + added + growth = this year', () => {
+      component.pledgeGrowthReturn = 4.5;
+      usePrice(750_000);
+
+      const rows = component.lookAheadRows;
+      expect(component.monthlyPledgeAddition).toBeGreaterThan(0);
+      for (let year = 1; year <= 30; year++) {
+        expect(rows[year - 1].investments + rows[year].added + rows[year].investmentGrowth)
+          .toBeCloseTo(rows[year].investments, 6);
+      }
+    });
+
+    it('feeds the Net worth Pledged investments line, and says so', () => {
+      component.pledgeGrowthReturn = 3;
+      usePrice(500_000);
+      const line = component.ioNetWorthLines.find(l => l.label === 'Pledged investments')!;
+
+      expect(line.amount).toBe(Math.round(component.lookAheadRows[30].investments));
+      expect(line.detail).toBe('20% of price at 3% a year + $381.54/mo added');
+      expect(component.ioNetWorth).toBe(500_000 + line.amount - 500_000);
+    });
+
+    it('adds nothing when 100% costs more per month', () => {
+      noMonthlySavings();
+      usePrice(500_000);
+
+      expect(component.ioMonthlyCost).toBeGreaterThan(component.amortMonthlyCost);
+      expect(component.monthlyPledgeAddition).toBe(0);
+      component.lookAheadRows.forEach(row => expect(row.added).toBe(0));
+      expect(component.ioNetWorthLines[1].detail).toBe('20% of price at 0% a year');
+    });
+
+    it('adds nothing on the rent tab, where both monthly costs equal the rent', () => {
+      setRent(4000);
+
+      expect(component.monthlyPledgeAddition).toBe(0);
+      component.lookAheadRows.forEach(row => expect(row.added).toBe(0));
+    });
+
+    it('goes back to $0 when switching from the price tab to the rent tab', () => {
+      usePrice(500_000);
+      expect(component.monthlyPledgeAddition).toBe(381.54);
+
+      component.setMode('rent');
+      setRent(4000);
+      expect(component.monthlyPledgeAddition).toBe(0);
+    });
+
+    describe('page', () => {
+      const el = () => fixture.nativeElement as HTMLElement;
+      const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+      const headings = () => Array.from(el().querySelectorAll('#eachYearTable th'), th => th.textContent?.trim());
+      const cells = (year: number) =>
+        Array.from(el().querySelectorAll('#eachYearTable tbody tr')[year].querySelectorAll('td'), td => td.textContent?.trim());
+
+      it('adds an Added column to the Each year table, with each year\'s total', () => {
+        usePrice(500_000);
+        fixture.detectChanges();
+
+        expect(headings()).toEqual(['Year', 'Pledged investments', 'Added ($381.54/mo)', 'Growth']);
+        expect(text('#addedHeading .th-sub')).toBe('($381.54/mo)'); // on its own line, so the table fits
+        expect(cells(0)).toEqual(['Today', '$100,000', '—', '—']);
+        expect(cells(1)).toEqual(['1', '$104,578', '$4,578', '$0']);
+        expect(cells(30)[2]).toBe('$4,578');
+        expect(el().querySelector('#eachYearTable')!.closest('.table-scroll')).not.toBeNull();
+      });
+
+      it('shows a $0 Added column when 100% costs more per month', () => {
+        noMonthlySavings();
+        usePrice(500_000);
+        fixture.detectChanges();
+
+        expect(headings()).toEqual(['Year', 'Pledged investments', 'Added ($0.00/mo)', 'Growth']);
+        expect(cells(1)[2]).toBe('$0');
+        expect(cells(30)[2]).toBe('$0');
+      });
+
+      it('has no Added column on the rent tab', () => {
+        setRent(4000);
+        fixture.detectChanges();
+
+        expect(headings()).toEqual(['Year', 'Pledged investments', 'Growth']);
+        expect(el().querySelector('#addedHeading')).toBeNull();
+      });
+
+      it('shows "Savings invested per month" on both cards: the savings on 100%, $0.00 on 80%', () => {
+        usePrice(500_000);
+        fixture.detectChanges();
+        const labels = (card: number) => Array.from(
+          el().querySelectorAll('.result-card')[card].querySelectorAll('.stat-list dt'), dt => dt.textContent!.trim());
+
+        expect(labels(0).length).toBe(7);
+        expect(labels(1).length).toBe(7);
+        expect(labels(0)[6]).toBe('Savings invested per month');
+        expect(labels(1)[6]).toBe('Savings invested per month');
+        expect(text('#ioSavingsInvested')).toBe('$381.54');
+        expect(text('#amortSavingsInvested')).toBe('$0.00');
+      });
+
+      it('shows $0.00 on both cards when 100% costs more per month', () => {
+        noMonthlySavings();
+        usePrice(500_000);
+        fixture.detectChanges();
+
+        expect(text('#ioSavingsInvested')).toBe('$0.00');
+        expect(text('#amortSavingsInvested')).toBe('$0.00');
+      });
+
+      it('has no savings row on the rent tab', () => {
+        setRent(4000);
+        fixture.detectChanges();
+
+        expect(el().querySelector('#ioSavingsInvested')).toBeNull();
+        expect(el().querySelector('#amortSavingsInvested')).toBeNull();
+      });
+
+      it('says "+ $381.54/mo added" on the Net worth Pledged investments line', () => {
+        usePrice(500_000);
+        fixture.detectChanges();
+
+        expect(el().querySelector('#netWorthRow .net-worth')!.textContent).toContain('20% of price at 0% a year + $381.54/mo added');
+      });
+    });
+  });
+
   describe('Net worth in 30 years', () => {
     function usePrice(price: number): void {
       component.setMode('price');
@@ -1841,7 +2084,9 @@ describe('RentVsPurchaseComponent', () => {
 
     it('leaves "Home value growth" empty by default, so the home keeps its price', () => {
       expect(component.homeGrowthRate).toBeNull();
+      noMonthlySavings();
       usePrice(1_000_000);
+      expect(component.monthlyPledgeAddition).toBe(0);
 
       expect(component.hasHomeGrowth).toBeFalse();
       // 100%: $1,000,000 home + $200,000 pledged investments − $1,000,000 loan
@@ -1853,14 +2098,16 @@ describe('RentVsPurchaseComponent', () => {
     it('longhand: $1,000,000 at 5% pledge growth and 3% home growth', () => {
       component.pledgeGrowthReturn = 5;
       component.homeGrowthRate = 3;
+      noMonthlySavings();
       usePrice(1_000_000);
+      expect(component.monthlyPledgeAddition).toBe(0);
       const home = 1_000_000 * Math.pow(1.03, 30);          // $2,427,262.47
-      const investments = 200_000 * Math.pow(1.05, 30);     // $864,388.48
+      const investments = 200_000 * Math.pow(1 + 0.05 / 12, 360); // $893,548.86, monthly
 
       expect(component.ioNetWorthLines.map(line => line.amount))
         .toEqual([Math.round(home), Math.round(investments), -1_000_000]);
       expect(component.ioNetWorth).toBe(Math.round(home) + Math.round(investments) - 1_000_000);
-      expect(component.ioNetWorth).toBe(2_291_650);
+      expect(component.ioNetWorth).toBe(2_320_811);
       expect(component.amortNetWorthLines.map(line => line.amount)).toEqual([Math.round(home), 0]);
       expect(component.amortNetWorth).toBe(2_427_262);
     });
@@ -1873,7 +2120,7 @@ describe('RentVsPurchaseComponent', () => {
       const Q = component.downPaymentPurchasePriceExact;
 
       expect(component.ioNetWorth)
-        .toBe(Math.round(P * 1.025 ** 30) + Math.round(P * 0.2 * 1.04 ** 30) - Math.round(P));
+        .toBe(Math.round(P * 1.025 ** 30) + Math.round(P * 0.2 * (1 + 0.04 / 12) ** 360) - Math.round(P));
       expect(component.amortNetWorth).toBe(Math.round(Q * 1.025 ** 30));
       for (const [lines, total] of [
         [component.ioNetWorthLines, component.ioNetWorth],
@@ -1912,7 +2159,7 @@ describe('RentVsPurchaseComponent', () => {
     describe('page', () => {
       const el = () => fixture.nativeElement as HTMLElement;
       const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
-      const netWorthRow = () => el().querySelectorAll('.future-row')[1] as HTMLElement | undefined;
+      const netWorthRow = () => el().querySelector<HTMLElement>('#netWorthRow') ?? undefined;
 
       function typeInto(input: HTMLInputElement, value: string): void {
         input.value = value;
@@ -1922,6 +2169,102 @@ describe('RentVsPurchaseComponent', () => {
 
       it('is not shown until there is input', () => {
         expect(el().querySelector('.net-worth')).toBeNull();
+      });
+
+      it('hides the "30 years from now" cards by default, behind a feature flag', () => {
+        expect(FEATURE_FLAGS.thirtyYearCards).toBeFalse();
+        expect(component.features.thirtyYearCards).toBeFalse();
+        usePrice(1_000_000);
+        fixture.detectChanges();
+
+        expect(el().querySelector('.look-ahead')).toBeNull();
+        expect(el().querySelector('.equity')).toBeNull();
+        expect(el().querySelector('#lookAheadHeading')).toBeNull();
+        expect(el().querySelector('#equityHeading')).toBeNull();
+        expect(el().textContent).not.toContain('years from now');
+        expect(el().querySelectorAll('.future-row').length).toBe(1);
+        expect(netWorthRow()!.querySelectorAll(':scope > .net-worth').length).toBe(2);
+      });
+
+      it('hides the 100% "30 years from now" placeholder too, but keeps the Net worth one', () => {
+        setRent(4000);
+        component.pledgeReturn = 40;
+        component.recalculate();
+        fixture.detectChanges();
+
+        expect(el().querySelector('#lookAheadUnavailable')).toBeNull();
+        expect(netWorthRow()!.firstElementChild?.id).toBe('netWorthUnavailable');
+      });
+
+      it('puts the Each year table in the 100% card', () => {
+        component.pledgeGrowthReturn = 3;
+        usePrice(1_000_000);
+        fixture.detectChanges();
+        const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
+        const table = io.querySelector('.look-ahead-table')!;
+        const bodyRows = table.querySelectorAll('tbody tr');
+
+        expect(io.querySelector('details > summary')?.textContent?.trim()).toBe('Each year');
+        expect(Array.from(table.querySelectorAll('th'), th => th.textContent?.trim()))
+          .toEqual(['Year', 'Pledged investments', `Added (${component.formatNumberWithCommas(component.monthlyPledgeAddition)}/mo)`, 'Growth']);
+        expect(bodyRows.length).toBe(31);
+        expect(bodyRows[0].querySelector('td')?.textContent).toBe('Today');
+        expect(table.querySelector('.is-highlight td')?.textContent).toBe('30');
+        expect(bodyRows[30].querySelectorAll('td')[1].textContent?.trim())
+          .toBe(component.formatWholeDollars(component.lookAheadRows[30].investments));
+        expect(io.querySelector('.schedule-table')).toBeNull();
+        expect(amort.textContent).not.toContain('Each year');
+      });
+
+      it('puts the Amortization schedule in the 80% card', () => {
+        usePrice(1_000_000);
+        fixture.detectChanges();
+        const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
+        const bodyRows = amort.querySelectorAll('.schedule-table tbody tr:not(.total-row)');
+
+        expect(amort.querySelector('details > summary')?.textContent?.trim()).toBe('Amortization schedule');
+        expect(Array.from(amort.querySelectorAll('.schedule-table th'), th => th.textContent?.trim()))
+          .toEqual(['Year', 'Interest', 'Principal', 'Loan balance', 'Equity']);
+        expect(bodyRows.length).toBe(31);
+        expect(amort.querySelector('.schedule-table .is-highlight td')?.textContent).toBe('30');
+        expect(text('#scheduleTotal')).toContain('Years 1–30');
+        expect(amort.querySelector('#scheduleTotal')).not.toBeNull();
+        expect(amort.querySelector('.link-button')).toBeNull();
+        expect(io.querySelector('.schedule-table')).toBeNull();
+      });
+
+      it('shows each table once, collapsed, as the last part of its card', () => {
+        usePrice(1_000_000);
+        fixture.detectChanges();
+
+        for (const card of Array.from(netWorthRow()!.querySelectorAll('.net-worth'))) {
+          const details = card.querySelectorAll('details');
+          expect(details.length).toBe(1);
+          expect(details[0].open).toBeFalse();
+          expect(card.lastElementChild).toBe(details[0]);
+          // header, summary, lines, table: one per shared subgrid row, so the cards line up
+          expect(card.children.length).toBe(4);
+        }
+        expect(el().querySelectorAll('.schedule-table').length).toBe(1);
+        expect(el().querySelectorAll('.look-ahead-table:not(.schedule-table)').length).toBe(1);
+      });
+
+      it('keeps each table once when the 30-year cards are turned back on', () => {
+        component.features.thirtyYearCards = true;
+        usePrice(1_000_000);
+        fixture.detectChanges();
+
+        expect(el().querySelector('.look-ahead')).not.toBeNull();
+        expect(el().querySelector('.equity')).not.toBeNull();
+        expect(el().querySelectorAll('.schedule-table').length).toBe(1);
+        expect(el().querySelectorAll('.look-ahead-table:not(.schedule-table)').length).toBe(1);
+      });
+
+      it('never says "10 years" anywhere on the page', () => {
+        usePrice(1_000_000);
+        fixture.detectChanges();
+
+        expect(el().textContent).not.toMatch(/10 years/i);
       });
 
       it('puts one card under each column, 100% on the left', () => {
@@ -1937,6 +2280,7 @@ describe('RentVsPurchaseComponent', () => {
 
       it('shows a prompt until a home growth rate is entered, then the grown value', async () => {
         await fixture.whenStable();
+        noMonthlySavings();
         usePrice(1_000_000);
         fixture.detectChanges();
 

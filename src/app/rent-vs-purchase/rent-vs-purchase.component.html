@@ -257,7 +257,7 @@
         } @else {
           <small class="field-hint" id="pledgeTotal">
             = {{ totalPledgeReturn | number: "1.0-2" }}% total yearly return. Only the first part lowers the monthly cost;
-            the second grows in "30 years from now" below.
+            the second grows in Net worth below.
           </small>
         }
       </fieldset>
@@ -325,6 +325,13 @@
                 <dt>Tax savings per year</dt>
                 <dd id="taxSavings">{{ formatWholeDollars(taxSavings) }}</dd>
               </div>
+              @if (mode === 'price') {
+                <!-- 100% costs less per month: the difference goes into pledged investments -->
+                <div class="stat-row">
+                  <dt>Savings invested per month</dt>
+                  <dd id="ioSavingsInvested">{{ formatNumberWithCommas(monthlyPledgeAddition) }}</dd>
+                </div>
+              }
             </dl>
 
             <details class="breakdown">
@@ -405,6 +412,13 @@
               <dt>Tax savings per year</dt>
               <dd id="downPaymentTaxSavings">{{ formatWholeDollars(downPaymentTaxSavings) }}</dd>
             </div>
+            @if (mode === 'price') {
+              <!-- Matches the 100% card's row; the 80% buyer doesn't invest savings -->
+              <div class="stat-row">
+                <dt>Savings invested per month</dt>
+                <dd id="amortSavingsInvested">{{ formatNumberWithCommas(0) }}</dd>
+              </div>
+            }
           </dl>
 
           <details class="breakdown">
@@ -442,254 +456,204 @@
       </article>
     </div>
 
-    <!-- 30 years from now: one card under each scenario's column -->
+    <!-- Below the results: the 30-year cards (feature-flagged) and Net worth -->
     @if (showLookAheadRow) {
-      <div class="results future-row">
-        <!-- 100%: the buyer's pledged investments -->
-        @if (showLookAhead && lookAheadStart && lookAheadEnd) {
-          <section class="card future-card look-ahead" aria-labelledby="lookAheadHeading">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" id="lookAheadHeading">{{ loanTermYears }} years from now</h3>
-                <p class="card-subtitle">Your pledged investments with 100% financing.</p>
-              </div>
-            </div>
-
-            <div class="look-ahead-side">
-              <p class="result-label">Pledged investments in {{ loanTermYears }} years</p>
-              @if (hasGrowthReturn) {
-                <p class="look-ahead-value money" id="investmentsYear30">{{ formatWholeDollars(lookAheadEnd.investments) }}</p>
-                <p class="look-ahead-detail">
-                  Started at {{ formatWholeDollars(lookAheadStart.investments) }} (20% of {{ formatWholeDollars(purchasePrice) }}),
-                  {{ formatSignedWholeDollars(lookAheadEnd.investments - lookAheadStart.investments) }} at {{ pledgeGrowthReturn | number: "1.0-2" }}% a year
-                </p>
-              } @else {
-                <p class="look-ahead-value money" id="investmentsYear30">{{ formatWholeDollars(lookAheadStart.investments) }}</p>
-                <p class="look-ahead-detail" id="growthPrompt">
-                  20% of {{ formatWholeDollars(purchasePrice) }}. Enter a "Left invested to grow" return
-                  in Loan &amp; property to see how this could grow.
-                </p>
-              }
-              <p class="look-ahead-note">Stays pledged as collateral while the loan is outstanding.</p>
-            </div>
-
-            <div class="la-chart">
-              <div class="la-frame">
-                <div class="la-y-axis" aria-hidden="true">
-                  @for (tick of lookAheadTicks; track tick) {
-                    <span class="la-y-label" [style.bottom.%]="(tick / lookAheadTop) * 100">{{ formatCompactDollars(tick) }}</span>
-                  }
+      <!-- 30 years from now: one card under each scenario's column. Hidden by the
+           thirtyYearCards feature flag; the code stays so the flag can bring it back. -->
+      @if (features.thirtyYearCards) {
+        <div class="results future-row">
+          <!-- 100%: the buyer's pledged investments -->
+          @if (showLookAhead && lookAheadStart && lookAheadEnd) {
+            <section class="card future-card look-ahead" aria-labelledby="lookAheadHeading">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" id="lookAheadHeading">{{ loanTermYears }} years from now</h3>
+                  <p class="card-subtitle">Your pledged investments with 100% financing.</p>
                 </div>
+              </div>
 
-                <div class="la-plot" role="group" aria-label="Pledged investments by year. Hover or focus a year for its value; the Each year table lists them all.">
-                  @for (tick of lookAheadTicks; track tick) {
-                    <div class="la-grid" [style.bottom.%]="(tick / lookAheadTop) * 100"></div>
-                  }
-                  <div class="la-columns">
-                    @for (bar of lookAheadBars; track bar.year) {
-                      <div class="la-year" tabindex="0" [class.is-active]="hoveredYear === bar.year"
-                        [attr.aria-label]="'Year ' + bar.year + ': pledged investments ' + formatWholeDollars(lookAheadRows[bar.year].investments)"
-                        (mouseenter)="hoveredYear = bar.year" (mouseleave)="hoveredYear = null"
-                        (focus)="hoveredYear = bar.year" (blur)="hoveredYear = null">
-                        <div class="la-bar is-investments" [style.height.%]="bar.investmentsHeight"></div>
-                      </div>
+              <div class="look-ahead-side">
+                <p class="result-label">Pledged investments in {{ loanTermYears }} years</p>
+                @if (hasGrowthReturn) {
+                  <p class="look-ahead-value money" id="investmentsYear30">{{ formatWholeDollars(lookAheadEnd.investments) }}</p>
+                  <p class="look-ahead-detail">
+                    Started at {{ formatWholeDollars(lookAheadStart.investments) }} (20% of {{ formatWholeDollars(purchasePrice) }}),
+                    @if (monthlyPledgeAddition > 0) {
+                      plus {{ formatNumberWithCommas(monthlyPledgeAddition) }}/mo added,
+                    }
+                    {{ formatSignedWholeDollars(lookAheadEnd.investments - lookAheadStart.investments) }} at {{ pledgeGrowthReturn | number: "1.0-2" }}% a year
+                  </p>
+                } @else {
+                  <p class="look-ahead-value money" id="investmentsYear30">{{ formatWholeDollars(lookAheadEnd.investments) }}</p>
+                  <p class="look-ahead-detail" id="growthPrompt">
+                    20% of {{ formatWholeDollars(purchasePrice) }}@if (monthlyPledgeAddition > 0) {, plus {{ formatNumberWithCommas(monthlyPledgeAddition) }}/mo added}.
+                    Enter a "Left invested to grow" return in Loan &amp; property to see how this could grow.
+                  </p>
+                }
+                <p class="look-ahead-note">Stays pledged as collateral while the loan is outstanding.</p>
+              </div>
+
+              <div class="la-chart">
+                <div class="la-frame">
+                  <div class="la-y-axis" aria-hidden="true">
+                    @for (tick of lookAheadTicks; track tick) {
+                      <span class="la-y-label" [style.bottom.%]="(tick / lookAheadTop) * 100">{{ formatCompactDollars(tick) }}</span>
                     }
                   </div>
 
-                  @if (hoveredRow; as row) {
-                    <div class="la-tooltip" aria-hidden="true"
-                      [style.left.%]="((row.year + 0.5) / lookAheadBars.length) * 100"
-                      [class.align-start]="tooltipAlignStart(row.year)" [class.align-end]="tooltipAlignEnd(row.year)">
-                      <p class="la-tooltip-title">{{ row.year === 0 ? 'Today' : 'Year ' + row.year }}</p>
-                      <p class="la-tooltip-row"><strong>{{ formatWholeDollars(row.investments) }}</strong></p>
-                      @if (row.year > 0) {
-                        <p class="la-tooltip-row">{{ formatSignedWholeDollars(row.investmentGrowth) }} that year</p>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
-
-              <div class="la-x-axis" aria-hidden="true">
-                @for (bar of lookAheadBars; track bar.year) {
-                  <span>{{ xAxisLabel(bar.year) }}</span>
-                }
-              </div>
-              <p class="la-axis-title" aria-hidden="true">Years from now</p>
-            </div>
-
-            <details class="breakdown">
-              <summary>Each year</summary>
-              <table class="breakdown-table look-ahead-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Year</th>
-                    <th scope="col">Pledged investments</th>
-                    <th scope="col">Growth</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of lookAheadRows; track row.year) {
-                    <tr [class.is-highlight]="row.year === loanTermYears">
-                      <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
-                      <td class="line-amount">{{ formatWholeDollars(row.investments) }}</td>
-                      <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.investmentGrowth) }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </details>
-          </section>
-        } @else if (pledgeReturnTooHigh) {
-          <!-- Keeps the left slot, so the 80% card stays under the 80% column -->
-          <section class="card future-card" id="lookAheadUnavailable" aria-labelledby="lookAheadUnavailableHeading">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" id="lookAheadUnavailableHeading">{{ loanTermYears }} years from now</h3>
-                <p class="card-subtitle">Your pledged investments with 100% financing.</p>
-              </div>
-            </div>
-            <p class="empty-state">
-              No maximum price, so there are no pledged investments to project.
-              Lower the return paid toward the monthly cost in Loan &amp; property to see them.
-            </p>
-          </section>
-        }
-
-        <!-- 80%: home equity from paying down the loan -->
-        @if (showEquity && equityStart && equityEnd) {
-          <section class="card future-card equity" aria-labelledby="equityHeading">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" id="equityHeading">{{ loanTermYears }} years from now</h3>
-                <p class="card-subtitle">Your home equity with 80% financing.</p>
-              </div>
-            </div>
-
-            <div class="look-ahead-side">
-              <p class="result-label">Home equity in {{ loanTermYears }} years</p>
-              <p class="look-ahead-value money" id="homeEquityYear30">{{ formatWholeDollars(equityEnd.equity) }}</p>
-              <p class="look-ahead-detail" id="homeEquityParts">
-                = {{ formatWholeDollars(equityStart.equity) }} down payment
-                + {{ formatWholeDollars(equityEnd.principalPaid) }} principal paid
-              </p>
-              <p class="look-ahead-note">Doesn't count any change in the home's value; Net worth below does.</p>
-            </div>
-
-            <div class="la-chart">
-              <div class="la-frame">
-                <div class="la-y-axis" aria-hidden="true">
-                  @for (tick of equityTicks; track tick) {
-                    <span class="la-y-label" [style.bottom.%]="(tick / equityTop) * 100">{{ formatCompactDollars(tick) }}</span>
-                  }
-                </div>
-
-                <div class="la-plot" role="group" aria-label="Home equity by year. Hover or focus a year for its value; the Amortization schedule table lists them all.">
-                  @for (tick of equityTicks; track tick) {
-                    <div class="la-grid" [style.bottom.%]="(tick / equityTop) * 100"></div>
-                  }
-                  <div class="la-columns">
-                    @for (bar of equityBars; track bar.year) {
-                      <div class="la-year" tabindex="0" [class.is-active]="hoveredEquityYear === bar.year"
-                        [attr.aria-label]="'Year ' + bar.year + ': home equity ' + formatWholeDollars(amortizationRows[bar.year].equity)"
-                        (mouseenter)="hoveredEquityYear = bar.year" (mouseleave)="hoveredEquityYear = null"
-                        (focus)="hoveredEquityYear = bar.year" (blur)="hoveredEquityYear = null">
-                        <div class="la-stack">
-                          @if (bar.principalHeight > 0) {
-                            <div class="la-seg is-principal" [style.height.%]="bar.principalHeight"></div>
-                          }
-                          <div class="la-seg is-down" [style.height.%]="bar.downPaymentHeight"></div>
+                  <div class="la-plot" role="group" aria-label="Pledged investments by year. Hover or focus a year for its value; the Each year table in the Net worth card lists them all.">
+                    @for (tick of lookAheadTicks; track tick) {
+                      <div class="la-grid" [style.bottom.%]="(tick / lookAheadTop) * 100"></div>
+                    }
+                    <div class="la-columns">
+                      @for (bar of lookAheadBars; track bar.year) {
+                        <div class="la-year" tabindex="0" [class.is-active]="hoveredYear === bar.year"
+                          [attr.aria-label]="'Year ' + bar.year + ': pledged investments ' + formatWholeDollars(lookAheadRows[bar.year].investments)"
+                          (mouseenter)="hoveredYear = bar.year" (mouseleave)="hoveredYear = null"
+                          (focus)="hoveredYear = bar.year" (blur)="hoveredYear = null">
+                          <div class="la-bar is-investments" [style.height.%]="bar.investmentsHeight"></div>
                         </div>
+                      }
+                    </div>
+
+                    @if (hoveredRow; as row) {
+                      <div class="la-tooltip" aria-hidden="true"
+                        [style.left.%]="((row.year + 0.5) / lookAheadBars.length) * 100"
+                        [class.align-start]="tooltipAlignStart(row.year)" [class.align-end]="tooltipAlignEnd(row.year)">
+                        <p class="la-tooltip-title">{{ row.year === 0 ? 'Today' : 'Year ' + row.year }}</p>
+                        <p class="la-tooltip-row"><strong>{{ formatWholeDollars(row.investments) }}</strong></p>
+                        @if (row.year > 0) {
+                          <p class="la-tooltip-row">{{ formatSignedWholeDollars(row.investmentGrowth) }} that year</p>
+                        }
                       </div>
                     }
                   </div>
+                </div>
 
-                  @if (hoveredEquityRow; as row) {
-                    <div class="la-tooltip" aria-hidden="true"
-                      [style.left.%]="((row.year + 0.5) / equityBars.length) * 100"
-                      [class.align-start]="tooltipAlignStart(row.year)" [class.align-end]="tooltipAlignEnd(row.year)">
-                      <p class="la-tooltip-title">{{ row.year === 0 ? 'Today' : 'Year ' + row.year }}</p>
-                      <p class="la-tooltip-row"><strong>{{ formatWholeDollars(row.equity) }}</strong> equity</p>
-                      <p class="la-tooltip-row">{{ formatWholeDollars(row.principalPaid) }} principal paid</p>
-                      <p class="la-tooltip-row">{{ formatWholeDollars(row.balance) }} loan balance</p>
-                    </div>
+                <div class="la-x-axis" aria-hidden="true">
+                  @for (bar of lookAheadBars; track bar.year) {
+                    <span>{{ xAxisLabel(bar.year) }}</span>
                   }
                 </div>
+                <p class="la-axis-title" aria-hidden="true">Years from now</p>
+              </div>
+            </section>
+          } @else if (pledgeReturnTooHigh) {
+            <!-- Keeps the left slot, so the 80% card stays under the 80% column -->
+            <section class="card future-card" id="lookAheadUnavailable" aria-labelledby="lookAheadUnavailableHeading">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" id="lookAheadUnavailableHeading">{{ loanTermYears }} years from now</h3>
+                  <p class="card-subtitle">Your pledged investments with 100% financing.</p>
+                </div>
+              </div>
+              <p class="empty-state">
+                No maximum price, so there are no pledged investments to project.
+                Lower the return paid toward the monthly cost in Loan &amp; property to see them.
+              </p>
+            </section>
+          }
+
+          <!-- 80%: home equity from paying down the loan -->
+          @if (showEquity && equityStart && equityEnd) {
+            <section class="card future-card equity" aria-labelledby="equityHeading">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" id="equityHeading">{{ loanTermYears }} years from now</h3>
+                  <p class="card-subtitle">Your home equity with 80% financing.</p>
+                </div>
               </div>
 
-              <div class="la-x-axis" aria-hidden="true">
-                @for (bar of equityBars; track bar.year) {
-                  <span>{{ xAxisLabel(bar.year) }}</span>
-                }
+              <div class="look-ahead-side">
+                <p class="result-label">Home equity in {{ loanTermYears }} years</p>
+                <p class="look-ahead-value money" id="homeEquityYear30">{{ formatWholeDollars(equityEnd.equity) }}</p>
+                <p class="look-ahead-detail" id="homeEquityParts">
+                  = {{ formatWholeDollars(equityStart.equity) }} down payment
+                  + {{ formatWholeDollars(equityEnd.principalPaid) }} principal paid
+                </p>
+                <p class="look-ahead-note">Doesn't count any change in the home's value; Net worth below does.</p>
               </div>
-              <p class="la-axis-title" aria-hidden="true">Years from now</p>
-              <div class="la-legend" aria-hidden="true">
-                <span><i class="la-swatch is-down"></i>Down payment</span>
-                <span><i class="la-swatch is-principal"></i>Principal paid</span>
-              </div>
-            </div>
 
-            <div>
-              <dl class="stat-list equity-stats">
-                <div class="stat-row">
-                  <dt>Principal paid in {{ loanTermYears }} years</dt>
-                  <dd id="principalPaid30">{{ formatWholeDollars(equityEnd.principalPaid) }}</dd>
-                </div>
-                <div class="stat-row">
-                  <dt>Interest paid in {{ loanTermYears }} years</dt>
-                  <dd id="interestPaid30">{{ formatWholeDollars(totalInterest) }}</dd>
-                </div>
-                <div class="stat-row">
-                  <dt>Loan balance left</dt>
-                  <dd id="loanBalance30">{{ formatWholeDollars(equityEnd.balance) }}</dd>
-                </div>
-              </dl>
+              <div class="la-chart">
+                <div class="la-frame">
+                  <div class="la-y-axis" aria-hidden="true">
+                    @for (tick of equityTicks; track tick) {
+                      <span class="la-y-label" [style.bottom.%]="(tick / equityTop) * 100">{{ formatCompactDollars(tick) }}</span>
+                    }
+                  </div>
 
-              <details class="breakdown">
-                <summary>Amortization schedule</summary>
-                <div class="table-scroll">
-                  <table class="breakdown-table look-ahead-table schedule-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Year</th>
-                        <th scope="col">Interest</th>
-                        <th scope="col">Principal</th>
-                        <th scope="col">Loan balance</th>
-                        <th scope="col">Equity</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of amortizationRows; track row.year) {
-                        <tr [class.is-highlight]="row.year === loanTermYears">
-                          <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
-                          <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.interest) }}</td>
-                          <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.principal) }}</td>
-                          <td class="line-amount">{{ formatWholeDollars(row.balance) }}</td>
-                          <td class="line-amount">{{ formatWholeDollars(row.equity) }}</td>
-                        </tr>
+                  <div class="la-plot" role="group" aria-label="Home equity by year. Hover or focus a year for its value; the Amortization schedule table in the Net worth card lists them all.">
+                    @for (tick of equityTicks; track tick) {
+                      <div class="la-grid" [style.bottom.%]="(tick / equityTop) * 100"></div>
+                    }
+                    <div class="la-columns">
+                      @for (bar of equityBars; track bar.year) {
+                        <div class="la-year" tabindex="0" [class.is-active]="hoveredEquityYear === bar.year"
+                          [attr.aria-label]="'Year ' + bar.year + ': home equity ' + formatWholeDollars(amortizationRows[bar.year].equity)"
+                          (mouseenter)="hoveredEquityYear = bar.year" (mouseleave)="hoveredEquityYear = null"
+                          (focus)="hoveredEquityYear = bar.year" (blur)="hoveredEquityYear = null">
+                          <div class="la-stack">
+                            @if (bar.principalHeight > 0) {
+                              <div class="la-seg is-principal" [style.height.%]="bar.principalHeight"></div>
+                            }
+                            <div class="la-seg is-down" [style.height.%]="bar.downPaymentHeight"></div>
+                          </div>
+                        </div>
                       }
-                      <tr class="total-row" id="scheduleTotal">
-                        <td>Years 1–{{ loanTermYears }}</td>
-                        <td class="line-amount">{{ formatWholeDollars(scheduleTotals.interest) }}</td>
-                        <td class="line-amount">{{ formatWholeDollars(scheduleTotals.principal) }}</td>
-                        <td></td>
-                        <td></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                    </div>
+
+                    @if (hoveredEquityRow; as row) {
+                      <div class="la-tooltip" aria-hidden="true"
+                        [style.left.%]="((row.year + 0.5) / equityBars.length) * 100"
+                        [class.align-start]="tooltipAlignStart(row.year)" [class.align-end]="tooltipAlignEnd(row.year)">
+                        <p class="la-tooltip-title">{{ row.year === 0 ? 'Today' : 'Year ' + row.year }}</p>
+                        <p class="la-tooltip-row"><strong>{{ formatWholeDollars(row.equity) }}</strong> equity</p>
+                        <p class="la-tooltip-row">{{ formatWholeDollars(row.principalPaid) }} principal paid</p>
+                        <p class="la-tooltip-row">{{ formatWholeDollars(row.balance) }} loan balance</p>
+                      </div>
+                    }
+                  </div>
                 </div>
-              </details>
-            </div>
-          </section>
-        }
-      </div>
+
+                <div class="la-x-axis" aria-hidden="true">
+                  @for (bar of equityBars; track bar.year) {
+                    <span>{{ xAxisLabel(bar.year) }}</span>
+                  }
+                </div>
+                <p class="la-axis-title" aria-hidden="true">Years from now</p>
+                <div class="la-legend" aria-hidden="true">
+                  <span><i class="la-swatch is-down"></i>Down payment</span>
+                  <span><i class="la-swatch is-principal"></i>Principal paid</span>
+                </div>
+              </div>
+
+              <div>
+                <dl class="stat-list equity-stats">
+                  <div class="stat-row">
+                    <dt>Principal paid in {{ loanTermYears }} years</dt>
+                    <dd id="principalPaid30">{{ formatWholeDollars(equityEnd.principalPaid) }}</dd>
+                  </div>
+                  <div class="stat-row">
+                    <dt>Interest paid in {{ loanTermYears }} years</dt>
+                    <dd id="interestPaid30">{{ formatWholeDollars(totalInterest) }}</dd>
+                  </div>
+                  <div class="stat-row">
+                    <dt>Loan balance left</dt>
+                    <dd id="loanBalance30">{{ formatWholeDollars(equityEnd.balance) }}</dd>
+                  </div>
+                </dl>
+              </div>
+            </section>
+          }
+        </div>
+      }
 
       <!-- Net worth in 30 years: one card under each scenario's column -->
-      <div class="results future-row">
+      <div class="results future-row" id="netWorthRow">
         @if (showLookAhead) {
           <ng-container *ngTemplateOutlet="netWorthCard; context: {
             id: 'netWorth100', financing: '100%', price: purchasePrice,
-            homeValue: ioHomeValue, lines: ioNetWorthLines, total: ioNetWorth }" />
+            homeValue: ioHomeValue, lines: ioNetWorthLines, total: ioNetWorth, table: eachYearTable }" />
         } @else if (pledgeReturnTooHigh) {
           <!-- Keeps the left slot, so the 80% card stays under the 80% column -->
           <section class="card future-card net-worth" id="netWorthUnavailable" aria-labelledby="netWorthUnavailableHeading">
@@ -709,7 +673,7 @@
         @if (showEquity) {
           <ng-container *ngTemplateOutlet="netWorthCard; context: {
             id: 'netWorth80', financing: '80%', price: downPaymentPurchasePrice,
-            homeValue: amortHomeValue, lines: amortNetWorthLines, total: amortNetWorth }" />
+            homeValue: amortHomeValue, lines: amortNetWorthLines, total: amortNetWorth, table: scheduleTable }" />
         }
       </div>
     }
@@ -729,9 +693,10 @@
     </section>
   }
 
-  <!-- One scenario's Net worth card; the two cards differ only in their lines -->
+  <!-- One scenario's Net worth card; the two cards differ only in their lines and
+       their year-by-year table (Each year for 100%, Amortization schedule for 80%) -->
   <ng-template #netWorthCard let-id="id" let-financing="financing" let-price="price"
-    let-homeValue="homeValue" let-lines="lines" let-total="total">
+    let-homeValue="homeValue" let-lines="lines" let-total="total" let-table="table">
     <section class="card future-card net-worth" [attr.aria-labelledby]="id + 'Heading'">
       <div class="card-header">
         <div>
@@ -777,7 +742,82 @@
           </tbody>
         </table>
       </div>
+
+      <ng-container *ngTemplateOutlet="table" />
     </section>
+  </ng-template>
+
+  <!-- 100% Net worth card: pledged investments by year. On the price tab, the
+       Added column shows the monthly savings put in each year ($0 when 100% isn't
+       cheaper); each row adds up: last year + added + growth. -->
+  <ng-template #eachYearTable>
+    <details class="breakdown">
+      <summary>Each year</summary>
+      <div class="table-scroll">
+        <table class="breakdown-table look-ahead-table" id="eachYearTable" [class.compact-table]="mode === 'price'">
+          <thead>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col">Pledged investments</th>
+              @if (mode === 'price') {
+                <th scope="col" id="addedHeading">Added <span class="th-sub">({{ formatNumberWithCommas(monthlyPledgeAddition) }}/mo)</span></th>
+              }
+              <th scope="col">Growth</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of lookAheadRows; track row.year) {
+              <tr [class.is-highlight]="row.year === loanTermYears">
+                <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.investments) }}</td>
+                @if (mode === 'price') {
+                  <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.added) }}</td>
+                }
+                <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.investmentGrowth) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </ng-template>
+
+  <!-- 80% Net worth card: the loan paid down by year -->
+  <ng-template #scheduleTable>
+    <details class="breakdown">
+      <summary>Amortization schedule</summary>
+      <div class="table-scroll">
+        <table class="breakdown-table look-ahead-table schedule-table">
+          <thead>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col">Interest</th>
+              <th scope="col">Principal</th>
+              <th scope="col">Loan balance</th>
+              <th scope="col">Equity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of amortizationRows; track row.year) {
+              <tr [class.is-highlight]="row.year === loanTermYears">
+                <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
+                <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.interest) }}</td>
+                <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.principal) }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.balance) }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.equity) }}</td>
+              </tr>
+            }
+            <tr class="total-row" id="scheduleTotal">
+              <td>Years 1–{{ loanTermYears }}</td>
+              <td class="line-amount">{{ formatWholeDollars(scheduleTotals.interest) }}</td>
+              <td class="line-amount">{{ formatWholeDollars(scheduleTotals.principal) }}</td>
+              <td></td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
   </ng-template>
 
   <!-- Info bubble beside a field label: shows on hover or keyboard focus; a click or
