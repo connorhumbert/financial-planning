@@ -1,23 +1,25 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, HostListener } from '@angular/core';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+
+import { MoneyInputDirective } from './money-input.directive';
 
 // Mortgage interest deduction applies to interest on up to this much mortgage debt
 // (limit for loans taken out after Dec 15, 2017).
 const MAX_DEDUCTIBLE_MORTGAGE = 750_000;
-// Lowest interest rate (%) allowed.
+// Lowest interest rate (%) allowed. The rate starts empty, and the results wait
+// until one is entered.
 const MIN_INTEREST_RATE = 1;
 // 100% financing pledge: the pledge account is 39% of the purchase price, and the
 // buyer earns a yearly return on 20% of the purchase price (the down payment they
 // didn't have to make). That return is split in two separate slices:
-//   - paid toward the monthly cost (editable, default 4%): lowers the cost, and
+//   - paid toward the monthly cost (editable, default empty = 0%): lowers the cost, and
 //     so feeds the max-price solve;
 //   - left invested to grow (editable, default empty): compounds yearly in the
 //     30-year look-ahead and Net worth only, and never changes the price or the
 //     monthly cost.
 const PLEDGE_ACCOUNT_SHARE = 0.39;
 const PLEDGE_INVESTED_SHARE = 0.20;
-const DEFAULT_PLEDGE_RETURN = 4; // % per year
 
 // A yearly housing cost shown as both a % of purchase price and a $ amount.
 // Whichever field the user edited last (`mode`) holds the real value; the other
@@ -25,6 +27,17 @@ const DEFAULT_PLEDGE_RETURN = 4; // % per year
 interface CostInput {
   mode: 'percent' | 'dollar';
   value: number | null; // % of purchase price per year, or $ per year
+}
+
+// An info bubble beside a field label: a short bulleted list and a note.
+interface InfoTip {
+  id: 'utilities' | 'other';
+  title: string;
+  items: string[];
+  note: string;
+  // At ≤800px the rent grid has 2 columns: 'end' opens leftward (right-column
+  // field), 'start' opens rightward (left-column field). Wider, it's centered.
+  narrowAlign: 'start' | 'end';
 }
 
 // One line of a "How this adds up to your rent" breakdown (display only).
@@ -85,9 +98,10 @@ export type CalculatorMode = 'rent' | 'price';
   standalone: true,
   templateUrl: './rent-vs-purchase.component.html',
   styleUrl: './rent-vs-purchase.component.scss',
-  imports: [DecimalPipe, NgTemplateOutlet, FormsModule],
+  imports: [DecimalPipe, NgTemplateOutlet, FormsModule, MoneyInputDirective],
 })
 export class RentVsPurchaseComponent {
+  constructor(private readonly host: ElementRef<HTMLElement>) {}
 
   mode: CalculatorMode = 'rent';
   // Purchase price entered on the "Start with a home price" tab
@@ -95,7 +109,7 @@ export class RentVsPurchaseComponent {
 
   purchasePrice: number = 0;
   downPayment: number = 0;
-  rate: number = 6;
+  rate: number | null = null; // %, empty until entered
   readonly minInterestRate = MIN_INTEREST_RATE;
   incomeFromPledge: number = 0;
   pledgeAmount: number = 0;
@@ -104,13 +118,14 @@ export class RentVsPurchaseComponent {
 
   // Property costs, shared by both purchase columns (it's the same property).
   // For % / $ costs, the field not last edited is derived from each column's own price.
-  realEstateTax: CostInput = { mode: 'percent', value: 1 };
-  homeOwnerIns: CostInput = { mode: 'percent', value: 0.25 };
+  // They start empty (0%), like the other assumptions.
+  realEstateTax: CostInput = { mode: 'percent', value: null };
+  homeOwnerIns: CostInput = { mode: 'percent', value: null };
   maintenance: number | null = null; // $ per year
   hoaDues: number | null = null;     // $ per year
 
   // Yearly return (%) on the pledged 20% of the price, paid toward the monthly cost
-  pledgeReturn: number | null = DEFAULT_PLEDGE_RETURN;
+  pledgeReturn: number | null = null;
   // Yearly return (%) on the pledged 20% of the price, left invested to grow
   pledgeGrowthReturn: number | null = null;
 
@@ -159,8 +174,28 @@ export class RentVsPurchaseComponent {
   // Monthly rent cost breakdown
   rentBase: number | null = null;
   rentUtilities: number | null = null;
-  rentInsurance: number | null = null;
   rentOther: number | null = null;
+
+  // Info bubbles beside the Utilities and Other labels (rent tab). They show on
+  // hover or keyboard focus through CSS; a click or tap pins one open (openTip),
+  // and Escape or a second click hides it (dismissedTip) until the pointer or
+  // focus leaves.
+  readonly utilitiesTip: InfoTip = {
+    id: 'utilities',
+    title: 'Common utilities',
+    items: ['Electricity', 'Gas', 'Water & sewer', 'Heating oil or propane', 'Internet', 'Trash & recycling'],
+    note: 'Count only the ones you pay yourself, not ones your rent already covers.',
+    narrowAlign: 'end',
+  };
+  readonly otherTip: InfoTip = {
+    id: 'other',
+    title: 'Other monthly costs',
+    items: ["Renter's insurance", 'Parking fee', 'Trash removal', 'Pet rent'],
+    note: 'Enter monthly amounts. For a yearly cost, like renter\'s insurance, divide by 12.',
+    narrowAlign: 'start',
+  };
+  openTip: InfoTip['id'] | null = null;
+  dismissedTip: InfoTip['id'] | null = null;
 
   downPaymentPurchasePrice: number = 0;
   // Unrounded prices (headline prices above are whole dollars). The breakdowns use
@@ -178,7 +213,7 @@ export class RentVsPurchaseComponent {
   amortizedYearlyTotal = 0;
   amortizedMonthlyTotal = 0;                   // yearly total ÷ 12
 
-  taxBracket: number = 30; // %, chosen from incrementOptions
+  taxBracket: number = 0; // %, chosen from incrementOptions
   readonly incrementOptions: number[] = Array.from({ length: 11 }, (_, i) => i * 5); // [0, 5, 10, ..., 50]
 
   // Switch calculators. Step 2 (loan & property) is shared, so only Step 1 changes.
@@ -196,11 +231,21 @@ export class RentVsPurchaseComponent {
     }
   }
 
-  // True once Step 1 has a value, so the results can show.
-  get hasInput(): boolean {
+  // True once Step 1 has a value.
+  get hasStepOneInput(): boolean {
     return this.mode === 'price'
       ? (Number(this.homePrice) || 0) > 0
       : this.rentMonthlyPayment > 0;
+  }
+
+  // True until an interest rate is entered; the results wait for one.
+  get needsRate(): boolean {
+    return this.rate == null || String(this.rate) === '';
+  }
+
+  // The results show once Step 1 and the interest rate are both filled in.
+  get hasInput(): boolean {
+    return this.hasStepOneInput && !this.needsRate;
   }
 
   // Monthly cost to own, per scenario: the breakdown totals at the current prices.
@@ -235,11 +280,40 @@ export class RentVsPurchaseComponent {
     );
   }
 
+  toggleTip(id: InfoTip['id']): void {
+    // Closing by click also hides a bubble that hover alone would keep showing.
+    const wasOpen = this.openTip === id;
+    this.openTip = wasOpen ? null : id;
+    this.dismissedTip = wasOpen ? id : null;
+  }
+
+  dismissTip(id: InfoTip['id']): void {
+    if (this.openTip === id) this.openTip = null;
+    this.dismissedTip = id;
+  }
+
+  closeTip(id: InfoTip['id']): void {
+    if (this.openTip === id) this.openTip = null;
+    this.clearTipDismissal(id);
+  }
+
+  clearTipDismissal(id: InfoTip['id']): void {
+    if (this.dismissedTip === id) this.dismissedTip = null;
+  }
+
+  // A click or tap anywhere outside the pinned bubble closes it. Touch browsers
+  // don't always focus a tapped button, so focusout alone isn't enough.
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.openTip) return;
+    const tip = this.host.nativeElement.querySelector(`[data-tip="${this.openTip}"]`);
+    if (!tip || !tip.contains(event.target as Node)) this.closeTip(this.openTip);
+  }
+
   onRentCostChange(): void {
     this.rentMonthlyPayment =
       (Number(this.rentBase) || 0) +
       (Number(this.rentUtilities) || 0) +
-      (Number(this.rentInsurance) || 0) +
       (Number(this.rentOther) || 0);
     this.onRentMonthlyPaymentChange();
   }
@@ -713,9 +787,10 @@ export class RentVsPurchaseComponent {
     return this.rate != null && Number(this.rate) < MIN_INTEREST_RATE;
   }
 
-  // Snap an empty or too-low rate up to the minimum when the user leaves the field.
+  // Snap a too-low rate up to the minimum when the user leaves the field. An empty
+  // rate stays empty, so the results keep waiting for one.
   onRateBlur(): void {
-    if (this.rate == null || Number(this.rate) < MIN_INTEREST_RATE) {
+    if (!this.needsRate && Number(this.rate) < MIN_INTEREST_RATE) {
       this.rate = MIN_INTEREST_RATE;
       this.recalculate();
     }

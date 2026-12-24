@@ -136,6 +136,136 @@ p {
   color: var(--color-text);
 }
 
+/* A label with an info bubble beside it */
+.field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---------- Info bubble (hover, keyboard focus, or click / tap to pin) ---------- */
+
+.info-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+/* 24px hit area around a 16px icon; negative margins keep the label row's height */
+.info-tip-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+.info-tip-button:hover,
+.info-tip.is-open .info-tip-button { color: var(--color-accent); }
+.info-tip-button:focus-visible { outline: none; box-shadow: var(--focus-ring); color: var(--color-accent); }
+
+.info-tip-bubble {
+  --tip-arrow: 50%;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 10;
+  width: 232px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+  text-align: left;
+  transform: translate(-50%, -4px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 0s 120ms;
+}
+
+/* Arrow pointing up at the icon */
+.info-tip-bubble::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: var(--tip-arrow);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  transform: rotate(45deg);
+}
+
+/* Invisible bridge over the gap, so the pointer can move onto the bubble */
+.info-tip-bubble::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0 100%;
+}
+
+.info-tip:hover .info-tip-bubble,
+.info-tip-button:focus-visible + .info-tip-bubble,
+.info-tip.is-open .info-tip-bubble {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.info-tip.is-dismissed .info-tip-bubble {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.info-tip-title {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.info-tip-list {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  color: var(--color-text);
+}
+
+.info-tip-note { display: block; }
+
+/* In the 2-column rent grid (≤800px, matches .rent-grid in the component), open
+   away from the screen edge: leftward in the right column, rightward in the left */
+@media (max-width: 800px) {
+  .info-tip--end-narrow .info-tip-bubble,
+  .info-tip--start-narrow .info-tip-bubble { transform: translateY(-4px); }
+  .info-tip--end-narrow .info-tip-bubble { --tip-arrow: calc(100% - 20px); left: auto; right: -8px; }
+  .info-tip--start-narrow .info-tip-bubble { --tip-arrow: 20px; left: -8px; }
+
+  .info-tip--end-narrow:hover .info-tip-bubble,
+  .info-tip--end-narrow .info-tip-button:focus-visible + .info-tip-bubble,
+  .info-tip--end-narrow.is-open .info-tip-bubble,
+  .info-tip--start-narrow:hover .info-tip-bubble,
+  .info-tip--start-narrow .info-tip-button:focus-visible + .info-tip-bubble,
+  .info-tip--start-narrow.is-open .info-tip-bubble { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-tip-bubble,
+  .info-tip:hover .info-tip-bubble,
+  .info-tip-button:focus-visible + .info-tip-bubble,
+  .info-tip.is-open .info-tip-bubble { transition: none; }
+}
+
 .field-hint {
   font-size: 0.8125rem;
   color: var(--color-text-muted);

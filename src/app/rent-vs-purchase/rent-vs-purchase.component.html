@@ -40,7 +40,7 @@
           <label class="field-label" for="homePrice">Purchase price</label>
           <div class="input-group">
             <span class="input-affix prefix">$</span>
-            <input id="homePrice" name="homePrice" type="number" inputmode="decimal" min="0" step="1000"
+            <input id="homePrice" name="homePrice" type="text" inputmode="decimal" appMoneyInput
               class="input has-prefix" placeholder="0"
               [(ngModel)]="homePrice" (ngModelChange)="recalculate()" />
           </div>
@@ -64,37 +64,33 @@
           <label class="field-label" for="rentBase">Rent</label>
           <div class="input-group">
             <span class="input-affix prefix">$</span>
-            <input id="rentBase" name="rentBase" type="number" inputmode="decimal" min="0"
+            <input id="rentBase" name="rentBase" type="text" inputmode="decimal" appMoneyInput
               class="input has-prefix" placeholder="0"
               [(ngModel)]="rentBase" (ngModelChange)="onRentCostChange()" />
           </div>
         </div>
 
         <div class="field">
-          <label class="field-label" for="rentUtilities">Utilities</label>
+          <div class="field-label-row">
+            <label class="field-label" for="rentUtilities">Utilities</label>
+            <ng-container *ngTemplateOutlet="infoTip; context: { $implicit: utilitiesTip }" />
+          </div>
           <div class="input-group">
             <span class="input-affix prefix">$</span>
-            <input id="rentUtilities" name="rentUtilities" type="number" inputmode="decimal" min="0"
+            <input id="rentUtilities" name="rentUtilities" type="text" inputmode="decimal" appMoneyInput
               class="input has-prefix" placeholder="0"
               [(ngModel)]="rentUtilities" (ngModelChange)="onRentCostChange()" />
           </div>
         </div>
 
         <div class="field">
-          <label class="field-label" for="rentInsurance">Renter's insurance</label>
-          <div class="input-group">
-            <span class="input-affix prefix">$</span>
-            <input id="rentInsurance" name="rentInsurance" type="number" inputmode="decimal" min="0"
-              class="input has-prefix" placeholder="0"
-              [(ngModel)]="rentInsurance" (ngModelChange)="onRentCostChange()" />
+          <div class="field-label-row">
+            <label class="field-label" for="rentOther">Other</label>
+            <ng-container *ngTemplateOutlet="infoTip; context: { $implicit: otherTip }" />
           </div>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="rentOther">Other</label>
           <div class="input-group">
             <span class="input-affix prefix">$</span>
-            <input id="rentOther" name="rentOther" type="number" inputmode="decimal" min="0"
+            <input id="rentOther" name="rentOther" type="text" inputmode="decimal" appMoneyInput
               class="input has-prefix" placeholder="0"
               [(ngModel)]="rentOther" (ngModelChange)="onRentCostChange()" />
           </div>
@@ -106,7 +102,7 @@
           <span class="rent-total-label">Total monthly cost</span>
           <span class="rent-total-note">Rent builds no equity, so all of it is cost.</span>
         </div>
-        <output class="rent-total-amount money" id="rentMonthlyPayment" for="rentBase rentUtilities rentInsurance rentOther">
+        <output class="rent-total-amount money" id="rentMonthlyPayment" for="rentBase rentUtilities rentOther">
           {{ formatNumberWithCommas(rentMonthlyPayment) }}
         </output>
       </div>
@@ -128,7 +124,7 @@
         <label class="field-label" for="rate">Interest rate</label>
         <div class="input-group">
           <input id="rate" name="rate" type="number" inputmode="decimal" step="0.125"
-            class="input has-suffix" placeholder="6" [min]="minInterestRate"
+            class="input has-suffix" placeholder="0" [min]="minInterestRate"
             [(ngModel)]="rate" (ngModelChange)="recalculate()" (blur)="onRateBlur()" />
           <span class="input-affix suffix">%</span>
         </div>
@@ -165,7 +161,7 @@
           </div>
           <div class="input-group">
             <span class="input-affix prefix">$</span>
-            <input id="realEstateTaxDollar" name="realEstateTaxDollar" type="number" inputmode="decimal" min="0" step="100"
+            <input id="realEstateTaxDollar" name="realEstateTaxDollar" type="text" inputmode="decimal" appMoneyInput
               class="input has-prefix" aria-label="Property tax, dollars per year"
               [placeholder]="realEstateTax.mode === 'dollar' ? '0' : 'Varies by price'"
               [ngModel]="activeCostValue(realEstateTax, 'dollar')"
@@ -188,7 +184,7 @@
           </div>
           <div class="input-group">
             <span class="input-affix prefix">$</span>
-            <input id="homeOwnerInsDollar" name="homeOwnerInsDollar" type="number" inputmode="decimal" min="0" step="100"
+            <input id="homeOwnerInsDollar" name="homeOwnerInsDollar" type="text" inputmode="decimal" appMoneyInput
               class="input has-prefix" aria-label="Home insurance, dollars per year"
               [placeholder]="homeOwnerIns.mode === 'dollar' ? '0' : 'Varies by price'"
               [ngModel]="activeCostValue(homeOwnerIns, 'dollar')"
@@ -202,7 +198,7 @@
         <label class="field-label" for="maintenance">Maintenance</label>
         <div class="input-group">
           <span class="input-affix prefix">$</span>
-          <input id="maintenance" name="maintenance" type="number" inputmode="decimal" min="0" step="100"
+          <input id="maintenance" name="maintenance" type="text" inputmode="decimal" appMoneyInput
             class="input has-prefix" placeholder="0"
             [(ngModel)]="maintenance" (ngModelChange)="recalculate()" />
         </div>
@@ -213,7 +209,7 @@
         <label class="field-label" for="hoaDues">HOA dues</label>
         <div class="input-group">
           <span class="input-affix prefix">$</span>
-          <input id="hoaDues" name="hoaDues" type="number" inputmode="decimal" min="0" step="100"
+          <input id="hoaDues" name="hoaDues" type="text" inputmode="decimal" appMoneyInput
             class="input has-prefix" placeholder="0"
             [(ngModel)]="hoaDues" (ngModelChange)="recalculate()" />
         </div>
@@ -253,7 +249,7 @@
             </div>
           </div>
         </div>
-        @if (pledgeReturnTooHigh) {
+        @if (pledgeReturnTooHigh && !needsRate) {
           <small class="field-error">
             Too high: pledge income would cover all interest, tax and insurance.
             Use less than {{ maxPledgeReturn | number: "1.0-2" }}% toward the monthly cost.
@@ -784,11 +780,43 @@
     </section>
   </ng-template>
 
+  <!-- Info bubble beside a field label: shows on hover or keyboard focus; a click or
+       tap pins it open; Escape or a second click hides it -->
+  <ng-template #infoTip let-tip>
+    <span class="info-tip" [attr.data-tip]="tip.id" [class.info-tip--end-narrow]="tip.narrowAlign === 'end'" [class.info-tip--start-narrow]="tip.narrowAlign === 'start'"
+      [class.is-open]="openTip === tip.id" [class.is-dismissed]="dismissedTip === tip.id"
+      (keydown.escape)="dismissTip(tip.id)" (mouseleave)="clearTipDismissal(tip.id)"
+      (focusout)="closeTip(tip.id)">
+      <button type="button" class="info-tip-button" [id]="tip.id + 'TipButton'"
+        [attr.aria-label]="tip.title" [attr.aria-describedby]="tip.id + 'Tip'"
+        (click)="toggleTip(tip.id)">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <circle cx="8" cy="4.75" r="1" fill="currentColor" />
+          <path d="M8 7.25v4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      </button>
+      <span class="info-tip-bubble" [id]="tip.id + 'Tip'" role="tooltip">
+        <span class="info-tip-title">{{ tip.title }}</span>
+        <ul class="info-tip-list">
+          @for (item of tip.items; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+        <span class="info-tip-note">{{ tip.note }}</span>
+      </span>
+    </span>
+  </ng-template>
+
   <ng-template #emptyState>
     <p class="empty-state">
-      {{ mode === 'rent'
-        ? 'Enter your rent above to see how much home it could buy.'
-        : 'Enter a purchase price above to see what it would cost each month.' }}
+      @if (!hasStepOneInput) {
+        {{ mode === 'rent'
+          ? 'Enter your rent above to see how much home it could buy.'
+          : 'Enter a purchase price above to see what it would cost each month.' }}
+      } @else {
+        Enter an interest rate in Loan &amp; property above to see the results.
+      }
     </p>
   </ng-template>
 

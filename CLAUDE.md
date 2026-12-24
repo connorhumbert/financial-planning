@@ -12,7 +12,7 @@ A static Angular 18 site, the "Rent vs. Buy Calculator". It has two modes, picke
 Each mode compares two financing scenarios side by side:
 
 1. **100% financing, interest-only**: models Merrill Lynch / Bank of America **Mortgage 100**. The buyer finances the full price and pledges securities held in a Merrill account as collateral instead of selling them for a cash down payment. The model uses a pledge account of 39% of the price (`PLEDGE_ACCOUNT_SHARE`). The buyer keeps earning a yearly return on the 20% of the price they didn't pay down (`PLEDGE_INVESTED_SHARE`). The UI splits that return into two separate slices:
-   - **Paid toward monthly cost** (`pledgeReturn`, default 4%): this "pledge income" is subtracted from the cost, so it feeds the max-price solve.
+   - **Paid toward monthly cost** (`pledgeReturn`, default empty = 0%): this "pledge income" is subtracted from the cost, so it feeds the max-price solve.
    - **Left invested to grow** (`pledgeGrowthReturn`, default empty): this compounds yearly in the "30 years from now" look-ahead and Net worth only. It never changes a price or a monthly cost.
 2. **80% financing, amortizing**: a conventional 20% down payment with a 30-year fixed principal-and-interest loan on the other 80%.
 
@@ -37,11 +37,13 @@ Nearly all of the app lives in one standalone component, `src/app/rent-vs-purcha
 
 Templates use the built-in control flow (`@if` / `@for` with a `track` expression), not `*ngIf` / `*ngFor`, and components import only the specific directives and pipes they need (e.g. `DecimalPipe`, `NgTemplateOutlet`) rather than `CommonModule`.
 
+The dollar boxes (rent, purchase price, and the $ boxes in Loan & property: property tax, home insurance, maintenance, HOA dues) use `MoneyInputDirective` (`money-input.directive.ts`): a `type="text"` input that shows thousands commas as you type and keeps the caret in place, while `ngModel` holds a plain number (or `null` when empty). Number inputs can't show commas. The % boxes stay number inputs: they never reach 1,000, and home value growth can be negative.
+
 ### Calculation flow (`rent-vs-purchase.component.ts`)
 
 Every input change calls `recalculate()`, which sends the work to one of two paths:
 
-- **Rent mode**: `onRentCostChange()` adds the four rent fields into `rentMonthlyPayment`, then `onRentMonthlyPaymentChange()` solves for both prices:
+- **Rent mode**: `onRentCostChange()` adds the three rent fields (Rent, Utilities, Other) into `rentMonthlyPayment`. There is no renter's insurance field: the user asked for it to go under Other, then `onRentMonthlyPaymentChange()` solves for both prices:
   - **100%**: a closed-form solution in `maxInterestOnlyPrice()`. Yearly cost is linear in price, with a kink at the $750k mortgage-interest deduction cap (`MAX_DEDUCTIBLE_MORTGAGE`).
   - **80%**: a binary search in `calculateAmortizedMaxPurchasePrice()`. It doubles from $10M until the cost exceeds the budget (so there's no price ceiling), then bisects 100 times.
 - **Price mode**: `calculateFromPrice()` sets both scenario prices to the entered price.
@@ -71,7 +73,9 @@ The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or
 - **Edge-case flags:**
   - `pledgeReturnTooHigh`: pledge income covers every cost that scales with price, so there is no maximum price.
   - `fixedCostsExceedRent`: flat costs alone use up the rent.
-  - `rateBelowMinimum` / `onRateBlur`: the rate is clamped to at least 1% (`MIN_INTEREST_RATE`). This also guarantees the 80% binary search finds an upper bound.
+  - `rateBelowMinimum` / `onRateBlur`: the rate is clamped to at least 1% (`MIN_INTEREST_RATE`). This also guarantees the 80% binary search finds an upper bound. An empty rate stays empty on blur.
+  - `needsRate` / `hasInput`: the interest rate starts empty, and the results wait for it. `hasInput` is true only when Step 1 (`hasStepOneInput`) and the rate are both filled in; until then the result cards say "Enter an interest rate".
+- **Starting values.** Every rate starts at 0%: interest rate, property tax, home insurance and both pledge returns start as empty boxes with a "0" placeholder, and the tax bracket starts on 0%. The user asked for this. The spec's top-level `beforeEach` sets typical values (6% rate, 4% pledge return, 1% property tax, 0.25% insurance, 30% bracket) because the longhand tests are written for them; the "starting values" block checks the real defaults.
 - **Tax savings** = min(loan, $750k) × rate × tax bracket, in both scenarios. The loan is the full price for the 100% scenario and 80% of the price for the 80% scenario. The same number is used for the solve and for the display.
 
 ### Tests
@@ -80,7 +84,7 @@ The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or
 
 ## Styling
 
-`src/styles.scss` holds the global design tokens (CSS custom properties on `:root`) and the shared controls. The component stylesheet only handles page layout. The font is Inter Variable, loaded via `@fontsource-variable/inter` in `angular.json`.
+`src/styles.scss` holds the global design tokens (CSS custom properties on `:root`) and the shared controls. The component stylesheet only handles page layout. The info bubbles next to Utilities and Other come from one `#infoTip` template, fed by `utilitiesTip` / `otherTip` (`.info-tip-*` in `styles.scss`). They show on hover or keyboard focus through CSS. A click or tap pins one open (`openTip`, one at a time), and Escape or a second click hides it (`dismissedTip`) until the pointer or focus leaves. A click elsewhere closes it, since touch browsers don't always focus a tapped button. At ≤800px the rent grid has 2 columns, so `narrowAlign` opens each bubble away from the screen edge: Utilities (right column) opens leftward, and Other (left column) opens rightward. The font is Inter Variable, loaded via `@fontsource-variable/inter` in `angular.json`.
 
 ## Conventions
 

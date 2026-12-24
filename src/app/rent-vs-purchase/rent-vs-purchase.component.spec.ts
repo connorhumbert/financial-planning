@@ -33,6 +33,13 @@ describe('RentVsPurchaseComponent', () => {
 
     fixture = TestBed.createComponent(RentVsPurchaseComponent);
     component = fixture.componentInstance;
+    // The page starts with every rate at 0% (see "starting values"). The math tests
+    // below are written for these typical values, so each one starts from them.
+    component.rate = 6;
+    component.pledgeReturn = 4;
+    component.realEstateTax = { mode: 'percent', value: 1 };
+    component.homeOwnerIns = { mode: 'percent', value: 0.25 };
+    component.taxBracket = 30;
     fixture.detectChanges();
   });
 
@@ -45,12 +52,81 @@ describe('RentVsPurchaseComponent', () => {
     expect(monthlyPayment(817_871, 6)).toBeCloseTo(4903.55, 2);
   });
 
+  describe('starting values', () => {
+    let fresh: RentVsPurchaseComponent;
+    let freshFixture: ComponentFixture<RentVsPurchaseComponent>;
+
+    beforeEach(() => {
+      freshFixture = TestBed.createComponent(RentVsPurchaseComponent);
+      fresh = freshFixture.componentInstance;
+      freshFixture.detectChanges();
+    });
+
+    const freshText = (selector: string) =>
+      (freshFixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
+
+    it('starts every rate at 0%: empty boxes and a 0% tax bracket', async () => {
+      await freshFixture.whenStable();
+      const el: HTMLElement = freshFixture.nativeElement;
+
+      expect(fresh.rate).toBeNull();
+      expect(fresh.pledgeReturn).toBeNull();
+      expect(fresh.pledgeGrowthReturn).toBeNull();
+      expect(fresh.realEstateTax).toEqual({ mode: 'percent', value: null });
+      expect(fresh.homeOwnerIns).toEqual({ mode: 'percent', value: null });
+      expect(fresh.taxBracket).toBe(0);
+
+      for (const id of ['rate', 'pledgeReturn', 'realEstateTaxPct', 'homeOwnerInsPct']) {
+        const input = el.querySelector<HTMLInputElement>(`#${id}`)!;
+        expect(input.value).withContext(id).toBe('');
+        expect(input.placeholder).withContext(id).toBe('0');
+      }
+      const bracket = el.querySelector<HTMLSelectElement>('#taxBracket')!;
+      expect(bracket.options[bracket.selectedIndex].textContent!.trim()).toBe('0%');
+      expect(el.querySelector('.field-error')).toBeNull();
+    });
+
+    it('waits for an interest rate before showing results', () => {
+      fresh.rentBase = 4000;
+      fresh.onRentCostChange();
+      freshFixture.detectChanges();
+
+      expect(fresh.hasInput).toBeFalse();
+      expect(freshText('#purchasePrice')).toBeUndefined();
+      expect(freshText('.results')).toContain('Enter an interest rate');
+      expect(freshText('.results')).not.toContain('Enter your rent above');
+
+      fresh.rate = 6;
+      fresh.recalculate();
+      freshFixture.detectChanges();
+
+      expect(fresh.hasInput).toBeTrue();
+      expect(freshText('.results')).not.toContain('Enter an interest rate');
+    });
+
+    it('longhand: $4,000 rent at 6% with every other rate at 0%', () => {
+      fresh.rate = 6;
+      fresh.rentBase = 4000;
+      fresh.onRentCostChange();
+      freshFixture.detectChanges();
+
+      // 100%: interest only, nothing else → 48,000 / 6% = $800,000
+      expect(fresh.purchasePrice).toBe(800_000);
+      // 80%: P&I on 80% of the price = $4,000/mo
+      expectWithin(monthlyPayment(fresh.downPaymentPurchasePriceExact * 0.8, 6), 4000, 0.01);
+      expect(freshText('#purchasePrice')).toBe('$800,000');
+    });
+
+    it('still asks for rent first when both are missing', () => {
+      expect(freshText('.results')).toContain('Enter your rent above');
+    });
+  });
+
   describe('Rent column', () => {
-    it('totals rent, utilities, insurance and other', () => {
+    it('totals rent, utilities and other', () => {
       component.rentBase = 3000;
       component.rentUtilities = 250;
-      component.rentInsurance = 25;
-      component.rentOther = 125;
+      component.rentOther = 150;
       component.onRentCostChange();
 
       expect(component.rentMonthlyPayment).toBe(3400);
@@ -59,7 +135,6 @@ describe('RentVsPurchaseComponent', () => {
     it('treats empty fields as $0', () => {
       component.rentBase = 2000;
       component.rentUtilities = null;
-      component.rentInsurance = null;
       component.rentOther = 100;
       component.onRentCostChange();
 
@@ -496,10 +571,6 @@ describe('RentVsPurchaseComponent', () => {
   });
 
   describe('pledge return (100% financing)', () => {
-    it('defaults to 4%', () => {
-      expect(component.pledgeReturn).toBe(4);
-    });
-
     it('uses the edited return in income from pledge and the price', () => {
       component.taxBracket = 30;
       component.pledgeReturn = 6;
@@ -567,14 +638,17 @@ describe('RentVsPurchaseComponent', () => {
       expect(Number.isFinite(component.purchasePrice)).toBeTrue();
     });
 
-    it('snaps a too-low or empty rate to 1% when leaving the field', () => {
+    it('snaps a too-low rate to 1% when leaving the field', () => {
       component.rate = 0.25;
       component.onRateBlur();
       expect(component.rate).toBe(1);
+    });
 
-      component.rate = null as unknown as number;
+    it('leaves an empty rate empty when leaving the field', () => {
+      component.rate = null;
       component.onRateBlur();
-      expect(component.rate).toBe(1);
+      expect(component.rate).toBeNull();
+      expect(component.rateBelowMinimum).toBeFalse();
     });
 
     it('leaves a valid rate alone when leaving the field', () => {
@@ -773,6 +847,117 @@ describe('RentVsPurchaseComponent', () => {
       expect(text('#rentMonthlyPayment')).toBe('$3,200.00');
     });
 
+    it('has Rent, Utilities and Other boxes, and no renter\'s insurance box', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      const labels = Array.from(el.querySelectorAll('.rent-grid .field-label'), l => l.textContent!.trim());
+
+      expect(labels).toEqual(['Rent', 'Utilities', 'Other']);
+      expect(el.querySelector('#rentInsurance')).toBeNull();
+      expect(el.querySelector('#rentMonthlyPayment')!.getAttribute('for')).toBe('rentBase rentUtilities rentOther');
+    });
+
+    describe('info bubbles', () => {
+      const root = () => fixture.nativeElement as HTMLElement;
+      const tip = (id: string) => root().querySelector<HTMLElement>(`[data-tip="${id}"]`)!;
+      const button = (id: string) => tip(id).querySelector<HTMLButtonElement>(`#${id}TipButton`)!;
+      const items = (id: string) => Array.from(tip(id).querySelectorAll(`#${id}Tip li`), li => li.textContent!.trim());
+
+      it('lists common utilities beside Utilities', () => {
+        expect(items('utilities')).toEqual([
+          'Electricity', 'Gas', 'Water & sewer', 'Heating oil or propane', 'Internet', 'Trash & recycling',
+        ]);
+        expect(button('utilities').getAttribute('aria-label')).toBe('Common utilities');
+      });
+
+      it('lists other monthly costs beside Other', () => {
+        expect(items('other')).toEqual(["Renter's insurance", 'Parking fee', 'Trash removal', 'Pet rent']);
+        expect(button('other').getAttribute('aria-label')).toBe('Other monthly costs');
+        expect(tip('other').querySelector('.info-tip-note')!.textContent).toContain('divide by 12');
+      });
+
+      it('sits in each field\'s label row, as a described, non-submitting button', () => {
+        for (const id of ['utilities', 'other']) {
+          const field = tip(id).closest('.field')!;
+          const input = id === 'utilities' ? '#rentUtilities' : '#rentOther';
+          expect(field.querySelector(input)).withContext(id).not.toBeNull();
+          expect(button(id).type).withContext(id).toBe('button');
+          expect(button(id).getAttribute('aria-describedby')).withContext(id).toBe(`${id}Tip`);
+          expect(tip(id).querySelector(`#${id}Tip`)!.getAttribute('role')).withContext(id).toBe('tooltip');
+        }
+      });
+
+      it('opens away from the screen edge on narrow screens', () => {
+        expect(tip('utilities').classList).toContain('info-tip--end-narrow');  // right column
+        expect(tip('other').classList).toContain('info-tip--start-narrow');    // left column
+      });
+
+      it('is hidden until hovered, focused or clicked', () => {
+        expect(getComputedStyle(tip('other').querySelector('#otherTip')!).visibility).toBe('hidden');
+
+        button('other').click();
+        fixture.detectChanges();
+        expect(tip('other').classList).toContain('is-open');
+      });
+
+      it('pins open on click, and a second click closes it', () => {
+        button('utilities').click();
+        fixture.detectChanges();
+        expect(component.openTip).toBe('utilities');
+
+        button('utilities').click();
+        fixture.detectChanges();
+        expect(component.openTip).toBeNull();
+        expect(tip('utilities').classList).toContain('is-dismissed'); // hidden even while still hovered
+      });
+
+      it('shows one pinned bubble at a time', () => {
+        button('utilities').click();
+        fixture.detectChanges();
+        button('other').click();
+        fixture.detectChanges();
+
+        expect(tip('other').classList).toContain('is-open');
+        expect(tip('utilities').classList).not.toContain('is-open');
+      });
+
+      it('closes on Escape, and shows again once the pointer leaves', () => {
+        button('other').click();
+        fixture.detectChanges();
+
+        button('other').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        expect(component.openTip).toBeNull();
+        expect(tip('other').classList).toContain('is-dismissed');
+
+        tip('other').dispatchEvent(new MouseEvent('mouseleave'));
+        fixture.detectChanges();
+        expect(tip('other').classList).not.toContain('is-dismissed');
+      });
+
+      it('closes when clicking anywhere else', () => {
+        button('other').click();
+        fixture.detectChanges();
+
+        root().querySelector<HTMLElement>('#rentHeading')!.click();
+        fixture.detectChanges();
+        expect(component.openTip).toBeNull();
+        expect(tip('other').classList).not.toContain('is-open');
+      });
+    });
+
+    it('shows commas in the rent boxes', async () => {
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      for (const id of ['rentBase', 'rentUtilities', 'rentOther']) {
+        const input = el.querySelector<HTMLInputElement>(`#${id}`)!;
+        typeInto(input, '1234.5');
+        expect(input.value).withContext(id).toBe('1,234.5');
+      }
+
+      expect(component.rentBase).toBe(1234.5);
+      expect(text('#rentMonthlyPayment')).toBe('$3,703.50');
+    });
+
     it('shows an empty state until rent is entered', () => {
       expect(text('.results')).toContain('Enter your rent above');
       expect(text('#purchasePrice')).toBeUndefined();
@@ -873,8 +1058,29 @@ describe('RentVsPurchaseComponent', () => {
       fixture.detectChanges();
 
       expect(component.realEstateTax).toEqual({ mode: 'dollar', value: 5000 });
+      expect(dollar.value).toBe('5,000');
       expect(pct.value).toBe('');
       expect(pct.placeholder).toBe('Varies by price');
+    });
+
+    it('shows commas in the Loan & property dollar boxes', async () => {
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const box = (id: string) => el.querySelector<HTMLInputElement>(`#${id}`)!;
+
+      typeInto(box('realEstateTaxDollar'), '12000');
+      typeInto(box('homeOwnerInsDollar'), '2500');
+      typeInto(box('maintenance'), '10000');
+      typeInto(box('hoaDues'), '3600.5');
+
+      expect(box('realEstateTaxDollar').value).toBe('12,000');
+      expect(box('homeOwnerInsDollar').value).toBe('2,500');
+      expect(box('maintenance').value).toBe('10,000');
+      expect(box('hoaDues').value).toBe('3,600.5');
+      expect(component.realEstateTax).toEqual({ mode: 'dollar', value: 12_000 });
+      expect(component.homeOwnerIns).toEqual({ mode: 'dollar', value: 2500 });
+      expect(component.maintenance).toBe(10_000);
+      expect(component.hoaDues).toBe(3600.5);
     });
 
     it('shows "No maximum" and a warning when the pledge return is too high', async () => {
@@ -1098,8 +1304,11 @@ describe('RentVsPurchaseComponent', () => {
         component.taxBracket = 30;
         const el = await clickPriceTab();
 
-        typeInto(el.querySelector<HTMLInputElement>('#homePrice')!, '500000');
+        const price = el.querySelector<HTMLInputElement>('#homePrice')!;
+        typeInto(price, '500000');
 
+        expect(price.value).toBe('500,000');
+        expect(component.homePrice).toBe(500_000);
         expect(text('#ioMonthlyCost')).toBe('$1,937.50');
         expect(text('#amortMonthlyCost')).toBe(component.formatSignedCurrency(component.amortMonthlyCost));
         expect(text('#purchasePrice')).toBeUndefined();
