@@ -784,6 +784,39 @@ describe('RentVsPurchaseComponent', () => {
       expect(text('#downPaymentPurchasePrice')).toBe('$862,427');
     });
 
+    it('lists the same six rows on both cards, in the same order', () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const labels = (card: number) => Array.from(
+        el.querySelectorAll('.result-card')[card].querySelectorAll('.stat-list dt'),
+        dt => dt.textContent!.trim());
+
+      expect(labels(0)).toEqual([
+        'Down payment (0%)', 'Loan amount (100%)', 'Monthly interest-only payment',
+        'Pledge account (39% of price)', 'Pledge income per year', 'Tax savings per year',
+      ]);
+      expect(labels(1)).toEqual([
+        'Down payment (20%)', 'Loan amount (80%)', 'Monthly principal & interest',
+        'Pledge account', 'Pledge income per year', 'Tax savings per year',
+      ]);
+
+      expect(text('#ioDownPayment')).toBe('$0');
+      expect(text('#ioLoanAmount')).toBe(component.formatWholeDollars(component.purchasePrice));
+      expect(text('#amortPledgeAmount')).toBe('$0');
+      expect(text('#amortIncomeFromPledge')).toBe('$0');
+    });
+
+    it('shows the interest-only payment as the breakdown interest ÷ 12', () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const interest = component.interestOnlyBreakdown.find(line => line.label === 'Interest')!;
+
+      expectWithin(component.monthlyInterestOnly, interest.amount / 12, 1e-9);
+      expectWithin(component.monthlyInterestOnly, component.purchasePriceExact * 0.06 / 12, 1e-9);
+      expect(text('#monthlyInterestOnly')).toBe(component.formatNumberWithCommas(component.monthlyInterestOnly));
+    });
+
     it('shows both breakdowns equal to the rent', () => {
       component.maintenance = 3000;
       component.hoaDues = 2400;
@@ -897,6 +930,13 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.ioMonthlyCost).toBe(0);
       expect(component.amortMonthlyCost).toBe(0);
       expect(component.downPayment).toBe(0);
+    });
+
+    it('longhand: $800k at 6% is a $4,000.00 interest-only payment', () => {
+      setPrice(800_000);
+
+      expectWithin(component.monthlyInterestOnly, 800_000 * 0.06 / 12, 1e-9);
+      expect(component.formatNumberWithCommas(component.monthlyInterestOnly)).toBe('$4,000.00');
     });
 
     it('uses the entered price for both financing options', () => {

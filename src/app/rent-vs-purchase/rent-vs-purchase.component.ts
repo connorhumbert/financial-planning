@@ -100,6 +100,7 @@ export class RentVsPurchaseComponent {
   incomeFromPledge: number = 0;
   pledgeAmount: number = 0;
   taxSavings: number = 0;
+  monthlyInterestOnly: number = 0; // 100% column's bank payment: price × rate ÷ 12
 
   // Property costs, shared by both purchase columns (it's the same property).
   // For % / $ costs, the field not last edited is derived from each column's own price.
@@ -370,6 +371,8 @@ export class RentVsPurchaseComponent {
     this.taxSavings = Math.round(Math.min(this.purchasePrice, MAX_DEDUCTIBLE_MORTGAGE) * rate * bracket);
     this.pledgeAmount = Math.round(this.purchasePrice * PLEDGE_ACCOUNT_SHARE);
     this.incomeFromPledge = Math.round(this.purchasePrice * PLEDGE_INVESTED_SHARE * pledgeReturn);
+    // Unrounded price, like P&I, so this matches the breakdown's interest line ÷ 12.
+    this.monthlyInterestOnly = this.purchasePriceExact * rate / 12;
 
     // 80% financing, amortizing
     this.mortgageAmountDownPayment = Math.round(this.downPaymentPurchasePrice * (1 - DOWN_PAYMENT_SHARE));

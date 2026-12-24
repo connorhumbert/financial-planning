@@ -306,6 +306,18 @@
           @if (!pledgeReturnTooHigh) {
             <dl class="stat-list">
               <div class="stat-row">
+                <dt>Down payment (0%)</dt>
+                <dd id="ioDownPayment">{{ formatWholeDollars(0) }}</dd>
+              </div>
+              <div class="stat-row">
+                <dt>Loan amount (100%)</dt>
+                <dd id="ioLoanAmount">{{ formatWholeDollars(purchasePrice) }}</dd>
+              </div>
+              <div class="stat-row">
+                <dt>Monthly interest-only payment</dt>
+                <dd id="monthlyInterestOnly">{{ formatNumberWithCommas(monthlyInterestOnly) }}</dd>
+              </div>
+              <div class="stat-row">
                 <dt>Pledge account (39% of price)</dt>
                 <dd id="pledgeAmount">{{ formatWholeDollars(pledgeAmount) }}</dd>
               </div>
@@ -384,6 +396,14 @@
             <div class="stat-row">
               <dt>Monthly principal &amp; interest</dt>
               <dd id="monthlyPrincipalAndInterest">{{ formatNumberWithCommas(monthlyPrincipalAndInterest) }}</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Pledge account</dt>
+              <dd id="amortPledgeAmount">{{ formatWholeDollars(0) }}</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Pledge income per year</dt>
+              <dd id="amortIncomeFromPledge">{{ formatWholeDollars(0) }}</dd>
             </div>
             <div class="stat-row">
               <dt>Tax savings per year</dt>

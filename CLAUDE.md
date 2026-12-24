@@ -46,7 +46,7 @@ Every input change calls `recalculate()`, which sends the work to one of two pat
   - **80%**: a binary search in `calculateAmortizedMaxPurchasePrice()`. It doubles from $10M until the cost exceeds the budget (so there's no price ceiling), then bisects 100 times.
 - **Price mode**: `calculateFromPrice()` sets both scenario prices to the entered price.
 
-Both paths then run `setScenarioStats()`, which computes the pledge, tax savings, loan amount and P&I. That calls `buildBreakdowns()`, which builds the "How this adds up to your rent" line items. In price mode, the breakdown totals ÷ 12 are the monthly costs shown.
+Both paths then run `setScenarioStats()`, which computes the pledge, tax savings, loan amount, P&I and the 100% side's monthly interest-only payment (`monthlyInterestOnly`, from the unrounded price). Both cards list the same six rows in the same order; the 80% card shows $0 for the pledge rows. That calls `buildBreakdowns()`, which builds the "How this adds up to your rent" line items. In price mode, the breakdown totals ÷ 12 are the monthly costs shown.
 
 Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-only "30 years from now" card. It shows only the 100% buyer's pledged investments: 20% × `purchasePriceExact` × (1 + growth)ⁿ, for years 0–30 (`LOAN_TERM_YEARS`). The chart, headline and "Each year" table all cover the full 30 years, with no show-more toggle. The user asked for no "10 years" anywhere. The user explicitly asked not to include an 80% home-equity comparison there, so don't add one back.
 
