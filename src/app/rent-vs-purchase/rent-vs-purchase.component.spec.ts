@@ -913,6 +913,14 @@ describe('RentVsPurchaseComponent', () => {
     const text = (selector: string) =>
       (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
 
+    it('shows the page title on both tabs, with no subtitle', () => {
+      for (const mode of ['rent', 'price'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        expect(text('.page-header')).withContext(mode).toBe('100% financing vs 80% financing');
+      }
+    });
+
     it('shows the rent total as the user types', async () => {
       await fixture.whenStable();
       const el: HTMLElement = fixture.nativeElement;

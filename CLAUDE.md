@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A static Angular 18 site, the "Rent vs. Buy Calculator". It has two modes, picked with tabs at the top of the page:
+A static Angular 18 site, titled "100% financing vs 80% financing" (a rent vs. buy calculator). The user chose that title and asked for no subtitle under it. It has two modes, picked with tabs at the top of the page:
 
 - **Start with my rent** (`mode = 'rent'`): the user enters monthly rent costs, and the site solves for the **highest purchase price** whose monthly cost to own equals that rent.
 - **Start with a home price** (`mode = 'price'`): the user enters a price, and the site shows the **monthly cost to own** it.
