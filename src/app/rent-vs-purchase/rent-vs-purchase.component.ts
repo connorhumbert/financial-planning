@@ -32,12 +32,13 @@ interface CostInput {
 
 // An info bubble beside a field label: a short bulleted list and a note.
 interface InfoTip {
-  id: 'utilities' | 'other';
+  id: 'utilities' | 'other' | 'ownerUtilities' | 'ownerOther';
   title: string;
   items: string[];
   note: string;
-  // At ≤800px the rent grid has 2 columns: 'end' opens leftward (right-column
-  // field), 'start' opens rightward (left-column field). Wider, it's centered.
+  // At ≤800px, 'end' opens leftward (for a field in the right column of the
+  // 2-column rent grid) and 'start' opens rightward (for a field whose label is
+  // near the left of the screen). Wider, it's centered.
   narrowAlign: 'start' | 'end';
 }
 
@@ -128,6 +129,8 @@ export class RentVsPurchaseComponent {
   homeOwnerIns: CostInput = { mode: 'percent', value: null };
   maintenance: number | null = null; // $ per year
   hoaDues: number | null = null;     // $ per year
+  ownerUtilities: number | null = null; // $ per year, paid as the owner
+  ownerOther: number | null = null;     // $ per year, paid as the owner
 
   // Yearly return (%) on the pledged 20% of the price, paid toward the monthly cost
   pledgeReturn: number | null = null;
@@ -173,7 +176,7 @@ export class RentVsPurchaseComponent {
   maxPledgeReturn = 0;
 
   // Rent tab: true when costs that don't depend on the price (tax and insurance
-  // entered in $, maintenance, HOA) already reach the rent, so no price fits.
+  // entered in $, maintenance, HOA, utilities, other) already reach the rent, so no price fits.
   fixedCostsExceedRent = false;
   fixedCostsPerYear = 0;
   fixedCostItems: { label: string; amount: number }[] = []; // nonzero items, $ per year
@@ -202,6 +205,24 @@ export class RentVsPurchaseComponent {
     title: 'Other monthly costs',
     items: ["Renter's insurance", 'Parking fee', 'Trash removal', 'Pet rent'],
     note: 'Enter monthly amounts. For a yearly cost, like renter\'s insurance, divide by 12.',
+    narrowAlign: 'start',
+  };
+  // Info bubbles beside Utilities and Other in Loan & property (both tabs). Their
+  // titles differ from the rent tab's, since both cards show on the rent tab. They
+  // open rightward on narrow screens: from 560 to 800px they fit from the right
+  // column, and below 560px the grid is one column, so both labels are at the left.
+  readonly ownerUtilitiesTip: InfoTip = {
+    id: 'ownerUtilities',
+    title: "Utilities you'd pay as an owner",
+    items: ['Electricity', 'Gas', 'Water & sewer', 'Heating oil or propane', 'Internet', 'Trash & recycling'],
+    note: 'Enter a yearly total: for a monthly bill, multiply by 12. Skip any your HOA dues already cover.',
+    narrowAlign: 'start',
+  };
+  readonly ownerOtherTip: InfoTip = {
+    id: 'ownerOther',
+    title: 'Other yearly costs of owning',
+    items: ['Flood or earthquake insurance', 'Pest control', 'Lawn care & landscaping', 'Snow removal', 'Security monitoring'],
+    note: 'Enter a yearly total: for a monthly cost, multiply by 12.',
     narrowAlign: 'start',
   };
   openTip: InfoTip['id'] | null = null;
@@ -400,7 +421,7 @@ export class RentVsPurchaseComponent {
 
     // --- 100% financing, interest-only column ---
     // Max price is where the yearly cost equals the yearly rent:
-    //   interest + real estate tax + insurance + maintenance + HOA
+    //   interest + real estate tax + insurance + maintenance + HOA + utilities + other
     //     − tax savings − pledge income = 12 × rent
     // Costs that grow with price, per $ of price: interest, % tax and insurance.
     const pledgeReturn = (Number(this.pledgeReturn) || 0) / 100;
@@ -412,10 +433,11 @@ export class RentVsPurchaseComponent {
     // If pledge income covers all price-based costs, every price "fits": no maximum.
     this.maxPledgeReturn = (priceBasedCosts / PLEDGE_INVESTED_SHARE) * 100;
     this.pledgeReturnTooHigh = costPerDollar <= 0;
-    // Flat $ costs per year: tax and insurance entered as $, maintenance, HOA dues.
+    // Flat $ costs per year: tax and insurance entered as $, maintenance, HOA dues,
+    // utilities and other costs.
     const fixedCosts = this.costFixedDollars(this.realEstateTax)
       + this.costFixedDollars(this.homeOwnerIns)
-      + this.yearlyMaintenanceAndHoa(this.maintenance, this.hoaDues);
+      + this.yearlyFlatCosts();
     this.fixedCostsPerYear = fixedCosts;
     this.fixedCostsExceedRent = this.rentMonthlyPayment > 0 && fixedCosts >= annualBudget;
     this.fixedCostItems = [
@@ -423,6 +445,8 @@ export class RentVsPurchaseComponent {
       { label: 'Home insurance', amount: this.costFixedDollars(this.homeOwnerIns) },
       { label: 'Maintenance', amount: Number(this.maintenance) || 0 },
       { label: 'HOA dues', amount: Number(this.hoaDues) || 0 },
+      { label: 'Utilities', amount: Number(this.ownerUtilities) || 0 },
+      { label: 'Other costs', amount: Number(this.ownerOther) || 0 },
     ].filter(item => item.amount !== 0);
     this.purchasePriceExact = this.pledgeReturnTooHigh ? 0
       : this.maxInterestOnlyPrice(annualBudget - fixedCosts, costPerDollar, rate * bracket);
@@ -439,7 +463,7 @@ export class RentVsPurchaseComponent {
       fixedAnnualCosts:
         this.costFixedDollars(this.realEstateTax)
         + this.costFixedDollars(this.homeOwnerIns)
-        + this.yearlyMaintenanceAndHoa(this.maintenance, this.hoaDues),
+        + this.yearlyFlatCosts(),
       taxBracket: this.taxBracket,
       deductibleLoanCap: MAX_DEDUCTIBLE_MORTGAGE
     });
@@ -733,6 +757,8 @@ export class RentVsPurchaseComponent {
     const shareOfPrice = (amount: number, price: number) => (price > 0 ? pct(amount / price) : '');
     const maintenance = Number(this.maintenance) || 0;
     const hoa = Number(this.hoaDues) || 0;
+    const utilities = Number(this.ownerUtilities) || 0;
+    const other = Number(this.ownerOther) || 0;
 
     // 100% financing: yearly lines, total ÷ 12 = monthly
     const P = this.purchasePriceExact;
@@ -745,6 +771,8 @@ export class RentVsPurchaseComponent {
       { label: 'Home insurance', detail: `${shareOfPrice(ioIns, P)} of price`, amount: ioIns },
       { label: 'Maintenance', detail: 'per year', amount: maintenance },
       { label: 'HOA dues', detail: 'per year', amount: hoa },
+      { label: 'Utilities', detail: 'per year', amount: utilities },
+      { label: 'Other costs', detail: 'per year', amount: other },
       {
         label: 'Tax savings',
         detail: `${this.formatPrice(ioDeductible)} × ${pct(rate)} × ${pct(bracket)}`,
@@ -775,6 +803,8 @@ export class RentVsPurchaseComponent {
       { label: 'Home insurance', detail: `${shareOfPrice(amortIns, Q)} of price`, amount: amortIns },
       { label: 'Maintenance', detail: 'per year', amount: maintenance },
       { label: 'HOA dues', detail: 'per year', amount: hoa },
+      { label: 'Utilities', detail: 'per year', amount: utilities },
+      { label: 'Other costs', detail: 'per year', amount: other },
       {
         label: 'Tax savings',
         detail: `${this.formatPrice(amortDeductible)} × ${pct(rate)} × ${pct(bracket)}`,
@@ -794,9 +824,11 @@ export class RentVsPurchaseComponent {
       : loan * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths)));
   }
 
-  // Maintenance and HOA dues are both entered per year; returns their yearly total.
-  yearlyMaintenanceAndHoa(maintenancePerYear: number | null, hoaPerYear: number | null): number {
-    return (Number(maintenancePerYear) || 0) + (Number(hoaPerYear) || 0);
+  // Flat yearly costs that don't depend on the price: maintenance, HOA dues,
+  // utilities and other costs (all entered per year).
+  yearlyFlatCosts(): number {
+    return (Number(this.maintenance) || 0) + (Number(this.hoaDues) || 0)
+      + (Number(this.ownerUtilities) || 0) + (Number(this.ownerOther) || 0);
   }
 
   // Highest price P where  P × costPerDollar − deductionPerDollar × min(P, cap) ≤ budget,
@@ -854,7 +886,7 @@ export class RentVsPurchaseComponent {
     deductibleLoanCap: number;     // interest is tax-deductible on loan amounts up to this
   }): number {
     // Max price is where the monthly cost equals the rent:
-    //   P&I at the full rate + real estate tax + insurance + maintenance + HOA
+    //   P&I at the full rate + real estate tax + insurance + flat yearly costs ÷ 12
     //     − tax savings ÷ 12 = rent
     // Tax savings = loan (up to `deductibleLoanCap`) × rate × tax bracket — the same
     // number shown in the Tax Savings field.

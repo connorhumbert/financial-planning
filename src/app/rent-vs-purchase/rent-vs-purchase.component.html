@@ -217,6 +217,34 @@
       </div>
 
       <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="ownerUtilities">Utilities</label>
+          <ng-container *ngTemplateOutlet="infoTip; context: { $implicit: ownerUtilitiesTip }" />
+        </div>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="ownerUtilities" name="ownerUtilities" type="text" inputmode="decimal" appMoneyInput
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="ownerUtilities" (ngModelChange)="recalculate()" />
+        </div>
+        <small class="field-hint">Per year, as the owner</small>
+      </div>
+
+      <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="ownerOther">Other</label>
+          <ng-container *ngTemplateOutlet="infoTip; context: { $implicit: ownerOtherTip }" />
+        </div>
+        <div class="input-group">
+          <span class="input-affix prefix">$</span>
+          <input id="ownerOther" name="ownerOther" type="text" inputmode="decimal" appMoneyInput
+            class="input has-prefix" placeholder="0"
+            [(ngModel)]="ownerOther" (ngModelChange)="recalculate()" />
+        </div>
+        <small class="field-hint">Per year, as the owner</small>
+      </div>
+
+      <div class="field">
         <label class="field-label" for="homeGrowthRate">Home value growth</label>
         <div class="input-group">
           <input id="homeGrowthRate" name="homeGrowthRate" type="number" inputmode="decimal" step="0.25"

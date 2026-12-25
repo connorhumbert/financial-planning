@@ -83,6 +83,8 @@ describe('RentVsPurchaseComponent', () => {
       expect(fresh.realEstateTax).toEqual({ mode: 'percent', value: null });
       expect(fresh.homeOwnerIns).toEqual({ mode: 'percent', value: null });
       expect(fresh.taxBracket).toBe(0);
+      expect(fresh.ownerUtilities).toBeNull();
+      expect(fresh.ownerOther).toBeNull();
 
       for (const id of ['rate', 'pledgeReturn', 'realEstateTaxPct', 'homeOwnerInsPct']) {
         const input = el.querySelector<HTMLInputElement>(`#${id}`)!;
@@ -297,6 +299,34 @@ describe('RentVsPurchaseComponent', () => {
 
       // $7,000 + $1,800 + $5,000 + $4,200 a year
       expectWithin(longhandMonthlyCost(6, { maintenancePerYear: 7000 + 1800 + 5000, hoaPerYear: 4200 }), 4000, 0.1);
+    });
+
+    it('matches the longhand example: $4,000 rent with utilities and other costs', () => {
+      component.taxBracket = 30;
+      setRent(4000);
+      const without = component.downPaymentPurchasePrice;
+
+      component.ownerUtilities = 3600; // $300/month
+      component.ownerOther = 1200;     // $100/month
+      component.recalculate();
+
+      expect(component.downPaymentPurchasePrice).toBeLessThan(without);
+      // $3,600 + $1,200 = $4,800 a year of flat costs
+      expectWithin(longhandMonthlyCost(6, { maintenancePerYear: 3600, hoaPerYear: 1200 }), 4000, 0.1);
+    });
+
+    it('includes utilities and other costs (both $ per year)', () => {
+      component.ownerUtilities = 3600; // $300/month
+      component.ownerOther = 1200;     // $100/month
+      setRent(4000);
+      const withCosts = component.downPaymentPurchasePrice;
+
+      // $300 + $100 a month leaves $3,600 for everything else
+      component.ownerUtilities = null;
+      component.ownerOther = null;
+      setRent(3600);
+
+      expectWithin(withCosts, component.downPaymentPurchasePrice, 1);
     });
 
     it('includes maintenance and HOA dues (both $ per year)', () => {
@@ -544,6 +574,25 @@ describe('RentVsPurchaseComponent', () => {
         );
       });
 
+      it('matches the longhand example: $4,000 rent with utilities and other costs', () => {
+        component.taxBracket = 30;
+        setRent(4000);
+        const without = component.purchasePrice;
+
+        component.ownerUtilities = 3600;
+        component.ownerOther = 1200;
+        component.recalculate();
+
+        expect(component.purchasePrice).toBeLessThan(without);
+        // Closed form above the $750k cap, where tax savings are maxed at $750k × 6% × 30%:
+        //   (12 × rent − flat costs + $13,500) ÷ cost per $ of price
+        //   cost per $ = 6% + 1% + 0.25% − 20% × 4% = 6.45%
+        const expected = (48_000 - 4800 + 13_500) / (0.06 + 0.01 + 0.0025 - 0.2 * 0.04); // $879,069.77
+        expect(component.purchasePriceExact).toBeGreaterThan(750_000);
+        expectWithin(component.purchasePriceExact, expected, 0.000001);
+        expectWithin(longhandMonthlyCost(component.purchasePrice, 0.06, 0.3, { flatYearly: 4800 }), 4000, 0.1);
+      });
+
       it('lowers the price when maintenance or HOA dues are added', () => {
         setRent(4000);
         const without = component.purchasePrice;
@@ -693,13 +742,16 @@ describe('RentVsPurchaseComponent', () => {
     beforeEach(() => {
       component.maintenance = 3000;
       component.hoaDues = 2400;
+      component.ownerUtilities = 3600;
+      component.ownerOther = 1200;
       setRent(4000);
     });
 
     it('100% financing: yearly lines total 12 × rent', () => {
       expectWithin(component.interestOnlyYearlyTotal / 12, 4000, 0.05);
       expect(component.interestOnlyBreakdown.map(line => line.label)).toEqual([
-        'Interest', 'Property tax', 'Home insurance', 'Maintenance', 'HOA dues', 'Tax savings', 'Pledge income',
+        'Interest', 'Property tax', 'Home insurance', 'Maintenance', 'HOA dues', 'Utilities', 'Other costs',
+        'Tax savings', 'Pledge income',
       ]);
     });
 
@@ -707,7 +759,8 @@ describe('RentVsPurchaseComponent', () => {
       expectWithin(component.amortizedYearlyTotal / 12, 4000, 0.05);
       expect(component.amortizedMonthlyTotal).toBe(component.amortizedYearlyTotal / 12);
       expect(component.amortizedBreakdown.map(line => line.label)).toEqual([
-        'Principal & interest', 'Property tax', 'Home insurance', 'Maintenance', 'HOA dues', 'Tax savings',
+        'Principal & interest', 'Property tax', 'Home insurance', 'Maintenance', 'HOA dues', 'Utilities', 'Other costs',
+        'Tax savings',
       ]);
     });
 
@@ -731,9 +784,19 @@ describe('RentVsPurchaseComponent', () => {
       expectWithin(amount('Home insurance'), price * 0.0025, 0.000001);
       expect(amount('Maintenance')).toBe(3000);
       expect(amount('HOA dues')).toBe(2400);
+      expect(amount('Utilities')).toBe(3600);
+      expect(amount('Other costs')).toBe(1200);
       expectWithin(amount('Tax savings'), -(loan * 0.06 * 0.3), 0.000001);
       // ...which the whole-dollar Tax savings figure above the breakdown rounds
       expectWithin(component.downPaymentTaxSavings, loan * 0.06 * 0.3, 1);
+    });
+
+    it('shows utilities and other costs as yearly amounts in both breakdowns', () => {
+      for (const breakdown of [component.interestOnlyBreakdown, component.amortizedBreakdown]) {
+        const line = (label: string) => breakdown.find(l => l.label === label)!;
+        expect(line('Utilities')).toEqual({ label: 'Utilities', detail: 'per year', amount: 3600 });
+        expect(line('Other costs')).toEqual({ label: 'Other costs', detail: 'per year', amount: 1200 });
+      }
     });
 
     it('80% financing: tax savings is the only negative line', () => {
@@ -751,10 +814,14 @@ describe('RentVsPurchaseComponent', () => {
     it('leaves out $0 optional lines', () => {
       component.maintenance = null;
       component.hoaDues = null;
+      component.ownerUtilities = null;
+      component.ownerOther = null;
       component.onRentMonthlyPaymentChange();
 
-      expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('HOA dues');
-      expect(component.amortizedBreakdown.map(line => line.label)).not.toContain('Maintenance');
+      for (const label of ['HOA dues', 'Maintenance', 'Utilities', 'Other costs']) {
+        expect(component.amortizedBreakdown.map(line => line.label)).withContext(label).not.toContain(label);
+        expect(component.interestOnlyBreakdown.map(line => line.label)).withContext(label).not.toContain(label);
+      }
     });
   });
 
@@ -764,6 +831,7 @@ describe('RentVsPurchaseComponent', () => {
     const inputSets: { name: string; apply: () => void }[] = [
       { name: 'defaults', apply: () => {} },
       { name: 'maintenance + HOA', apply: () => { component.maintenance = 3000; component.hoaDues = 2400; } },
+      { name: 'utilities + other', apply: () => { component.ownerUtilities = 3600; component.ownerOther = 1150.5; } },
       {
         name: 'costs entered in $',
         apply: () => {
@@ -892,6 +960,34 @@ describe('RentVsPurchaseComponent', () => {
           expect(button(id).getAttribute('aria-describedby')).withContext(id).toBe(`${id}Tip`);
           expect(tip(id).querySelector(`#${id}Tip`)!.getAttribute('role')).withContext(id).toBe('tooltip');
         }
+      });
+
+      it('lists owner utilities and other costs beside Utilities and Other in Loan & property', () => {
+        expect(items('ownerUtilities')).toEqual([
+          'Electricity', 'Gas', 'Water & sewer', 'Heating oil or propane', 'Internet', 'Trash & recycling',
+        ]);
+        expect(button('ownerUtilities').getAttribute('aria-label')).toBe("Utilities you'd pay as an owner");
+        expect(tip('ownerUtilities').querySelector('.info-tip-note')!.textContent).toContain('multiply by 12');
+        expect(items('ownerOther')).toEqual([
+          'Flood or earthquake insurance', 'Pest control', 'Lawn care & landscaping', 'Snow removal', 'Security monitoring',
+        ]);
+        expect(button('ownerOther').getAttribute('aria-label')).toBe('Other yearly costs of owning');
+        expect(tip('ownerOther').querySelector('.info-tip-note')!.textContent).toContain('multiply by 12');
+      });
+
+      it('gives the owner bubbles labels of their own, in the Loan & property fields', () => {
+        for (const id of ['ownerUtilities', 'ownerOther']) {
+          const field = tip(id).closest('.field')!;
+          expect(field.querySelector(`#${id}`)).withContext(id).not.toBeNull();
+          expect(field.closest('.assumptions-grid')).withContext(id).not.toBeNull();
+          expect(field.querySelector('.field-hint')!.textContent!.trim()).withContext(id).toBe('Per year, as the owner');
+          expect(button(id).type).withContext(id).toBe('button');
+          expect(button(id).getAttribute('aria-describedby')).withContext(id).toBe(`${id}Tip`);
+          expect(tip(id).querySelector(`#${id}Tip`)!.getAttribute('role')).withContext(id).toBe('tooltip');
+          expect(tip(id).classList).withContext(id).toContain('info-tip--start-narrow'); // label near the left
+        }
+        const labels = Array.from(root().querySelectorAll('.info-tip-button'), b => b.getAttribute('aria-label'));
+        expect(new Set(labels).size).toBe(labels.length);
       });
 
       it('opens away from the screen edge on narrow screens', () => {
@@ -1080,6 +1176,8 @@ describe('RentVsPurchaseComponent', () => {
       typeInto(box('homeOwnerInsDollar'), '2500');
       typeInto(box('maintenance'), '10000');
       typeInto(box('hoaDues'), '3600.5');
+      typeInto(box('ownerUtilities'), '4800');
+      typeInto(box('ownerOther'), '1200');
 
       expect(box('realEstateTaxDollar').value).toBe('12,000');
       expect(box('homeOwnerInsDollar').value).toBe('2,500');
@@ -1089,6 +1187,10 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.homeOwnerIns).toEqual({ mode: 'dollar', value: 2500 });
       expect(component.maintenance).toBe(10_000);
       expect(component.hoaDues).toBe(3600.5);
+      expect(box('ownerUtilities').value).toBe('4,800');
+      expect(box('ownerOther').value).toBe('1,200');
+      expect(component.ownerUtilities).toBe(4800);
+      expect(component.ownerOther).toBe(1200);
     });
 
     it('shows "No maximum" and a warning when the pledge return is too high', async () => {
@@ -1223,6 +1325,19 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.ioMonthlyCost).toBeCloseTo(43_800 / 12, 6);
       const amortExpected = monthlyPayment(480_000, 6) + 18_000 / 12 - (480_000 * 0.06 * 0.15) / 12;
       expectWithin(component.amortMonthlyCost, amortExpected, 0.001);
+    });
+
+    it('adds utilities and other costs (per year) to the monthly cost', () => {
+      setPrice(600_000);
+      const before = [component.ioMonthlyCost, component.amortMonthlyCost];
+
+      component.ownerUtilities = 3600;
+      component.ownerOther = 1200;
+      component.recalculate();
+
+      // $4,800 a year = $400 a month, on both sides
+      expect(component.ioMonthlyCost - before[0]).toBeCloseTo(400, 6);
+      expect(component.amortMonthlyCost - before[1]).toBeCloseTo(400, 6);
     });
 
     it('can go negative when pledge income is more than the costs, with no warning', () => {
@@ -1387,6 +1502,19 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.fixedCostItems).toEqual([
         { label: 'Property tax', amount: 60_000 },
         { label: 'Maintenance', amount: 3000 },
+      ]);
+    });
+
+    it('flags utilities and other costs that use up the rent, and lists them', () => {
+      component.ownerUtilities = 40_000;
+      component.ownerOther = 8000;
+      setRent(4000);
+
+      expect(component.fixedCostsExceedRent).toBeTrue();
+      expect(component.fixedCostsPerYear).toBe(48_000);
+      expect(component.fixedCostItems).toEqual([
+        { label: 'Utilities', amount: 40_000 },
+        { label: 'Other costs', amount: 8000 },
       ]);
     });
 
