@@ -16,7 +16,7 @@ const MIN_INTEREST_RATE = 1;
 // didn't have to make). That return is split in two separate slices:
 //   - paid toward the monthly cost (editable, default empty = 0%): lowers the cost, and
 //     so feeds the max-price solve;
-//   - left invested to grow (editable, default empty): compounds yearly in the
+//   - left invested to grow (editable, default empty): compounds monthly in the
 //     30-year look-ahead and Net worth only, and never changes the price or the
 //     monthly cost.
 const PLEDGE_ACCOUNT_SHARE = 0.39;
@@ -42,7 +42,7 @@ interface InfoTip {
   narrowAlign: 'start' | 'end';
 }
 
-// One line of a "How this adds up to your rent" breakdown (display only).
+// One line of a "How this is calculated" breakdown (display only).
 export interface BreakdownLine {
   label: string;
   detail: string;
@@ -203,7 +203,7 @@ export class RentVsPurchaseComponent {
   readonly otherTip: InfoTip = {
     id: 'other',
     title: 'Other monthly costs',
-    items: ["Renter's insurance", 'Parking fee', 'Trash removal', 'Pet rent'],
+    items: ["Renter's insurance", 'Parking', 'Pet rent'],
     note: 'Enter monthly amounts. For a yearly cost, like renter\'s insurance, divide by 12.',
     narrowAlign: 'start',
   };
@@ -222,7 +222,7 @@ export class RentVsPurchaseComponent {
     id: 'ownerOther',
     title: 'Other yearly costs of owning',
     items: ['Flood or earthquake insurance', 'Pest control', 'Lawn care & landscaping', 'Snow removal', 'Security monitoring'],
-    note: 'Enter a yearly total: for a monthly cost, multiply by 12.',
+    note: 'Enter a yearly total: for a monthly cost, multiply by 12. Skip anything you counted under Maintenance.',
     narrowAlign: 'start',
   };
   openTip: InfoTip['id'] | null = null;
@@ -237,7 +237,7 @@ export class RentVsPurchaseComponent {
   mortgageAmountDownPayment: number = 0;
   monthlyPrincipalAndInterest: number = 0; // 80% column's bank payment
 
-  // "How this adds up to your rent" breakdowns, rebuilt on every recalculation
+  // "How this is calculated" breakdowns, rebuilt on every recalculation
   interestOnlyBreakdown: BreakdownLine[] = []; // yearly amounts
   interestOnlyYearlyTotal = 0;
   amortizedBreakdown: BreakdownLine[] = [];    // yearly amounts
@@ -291,10 +291,6 @@ export class RentVsPurchaseComponent {
   // The price tab never shows this: there, any price simply has a cost.
   get showFixedCostsNotice(): boolean {
     return this.mode === 'rent' && this.fixedCostsExceedRent;
-  }
-
-  get breakdownSummary(): string {
-    return this.mode === 'rent' ? 'How this adds up to your rent' : 'How this is calculated';
   }
 
   // "Start with a home price": both scenarios use the entered price, and the
@@ -541,6 +537,11 @@ export class RentVsPurchaseComponent {
     return `${rounded < 0 ? '−' : ''}${this.formatWholeDollars(Math.abs(rounded))}`;
   }
 
+  // A yearly rate with a true minus sign when negative, e.g. "3%" or "−2.5%"
+  formatRate(value: number | null): string {
+    return `${Number((Number(value) || 0).toFixed(2))}%`.replace('-', '−');
+  }
+
   // Charts have one bar per year from 0 to LOAN_TERM_YEARS: label every 5th year
   // so the labels don't run together, and keep the other slots empty.
   xAxisLabel(year: number): string {
@@ -564,7 +565,7 @@ export class RentVsPurchaseComponent {
   }
 
   // "30 years from now": the 100% buyer's pledged investments (20% of the price,
-  // compounding yearly at the growth return), years 0 to the loan term. Display only.
+  // compounding monthly at the growth return ÷ 12), years 0 to the loan term. Display only.
   // 80% monthly cost − 100% monthly cost, each rounded to the cent as shown, when
   // 100% is cheaper on the price tab; otherwise $0.
   private monthlySavingsInvested(): number {
@@ -699,8 +700,7 @@ export class RentVsPurchaseComponent {
   private buildNetWorth(): void {
     const growth = (Number(this.homeGrowthRate) || 0) / 100;
     const grow = (price: number) => price * Math.pow(1 + growth, LOAN_TERM_YEARS);
-    const pct = (v: number | null) => `${Number((Number(v) || 0).toFixed(2))}%`;
-    const homeDetail = this.hasHomeGrowth ? `${pct(this.homeGrowthRate)} a year` : 'purchase price, no growth';
+    const homeDetail = this.hasHomeGrowth ? `${this.formatRate(this.homeGrowthRate)} a year` : 'purchase price, no growth';
     const total = (lines: NetWorthLine[]) => lines.reduce((sum, line) => sum + line.amount, 0);
 
     const P = this.purchasePriceExact;
@@ -709,12 +709,12 @@ export class RentVsPurchaseComponent {
       { label: 'Home value', detail: homeDetail, amount: Math.round(this.ioHomeValue) },
       {
         label: 'Pledged investments',
-        detail: `20% of price at ${pct(this.pledgeGrowthReturn)} a year`
+        detail: `20% of price at ${this.formatRate(this.pledgeGrowthReturn)} a year`
           + (this.monthlyPledgeAddition > 0
             ? ` + ${this.formatNumberWithCommas(this.monthlyPledgeAddition)}/mo added` : ''),
         amount: Math.round(this.lookAheadEnd?.investments ?? 0),
       },
-      { label: 'Loan balance', detail: 'interest-only, never paid down', amount: -Math.round(P) },
+      { label: 'Loan balance', detail: `assumes interest-only payments for all ${LOAN_TERM_YEARS} years`, amount: -Math.round(P) },
     ];
     this.ioNetWorth = total(this.ioNetWorthLines);
 
@@ -746,7 +746,7 @@ export class RentVsPurchaseComponent {
     return multiple * magnitude;
   }
 
-  // Line items for each scenario's "How this adds up to your rent" table. Display
+  // Line items for each scenario's "How this is calculated" table. Display
   // only: the prices are already solved. Every line uses the unrounded price (shown
   // with cents in the line's note), so the lines can be checked by hand and the
   // total is exactly 12 × rent.

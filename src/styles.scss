@@ -393,7 +393,7 @@ select.input {
   text-align: right;
 }
 
-/* "How this adds up to your rent" disclosure */
+/* "How this is calculated" disclosure */
 .breakdown {
   margin-top: 16px;
   border: 1px solid var(--color-border);
@@ -805,7 +805,7 @@ select.input {
   padding-top: 5px;
 }
 
-/* Amortization schedule (5 columns) and the price tab's Each year table (4 columns):
+/* Amortization schedule (5 columns) and the price tab's Pledged investments by year table (4 columns):
    tighter cells, scrolling if still too wide */
 .table-scroll {
   overflow-x: auto;

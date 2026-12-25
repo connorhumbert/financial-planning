@@ -54,7 +54,7 @@
       <div class="card-header">
         <span class="step-badge" aria-hidden="true">1</span>
         <div>
-          <h2 class="card-title" id="rentHeading">Your monthly rent</h2>
+          <h2 class="card-title" id="rentHeading">Your monthly cost to rent</h2>
           <p class="card-subtitle">Everything you pay each month to rent your home.</p>
         </div>
       </div>
@@ -99,8 +99,8 @@
 
       <div class="rent-total">
         <div>
-          <span class="rent-total-label">Total monthly cost</span>
-          <span class="rent-total-note">Rent builds no equity, so all of it is cost.</span>
+          <span class="rent-total-label">Total monthly cost to rent</span>
+          <span class="rent-total-note">The results below use this as your monthly budget for owning.</span>
         </div>
         <output class="rent-total-amount money" id="rentMonthlyPayment" for="rentBase rentUtilities rentOther">
           {{ formatNumberWithCommas(rentMonthlyPayment) }}
@@ -130,7 +130,7 @@
         </div>
         @if (rateBelowMinimum) {
           <small class="field-error">
-            Interest rate must be at least {{ minInterestRate }}%
+            Interest rate must be at least {{ minInterestRate }}%.
           </small>
         } @else {
           <small class="field-hint">Minimum {{ minInterestRate }}%</small>
@@ -145,7 +145,10 @@
             <option [ngValue]="value">{{ value }}%</option>
           }
         </select>
-        <small class="field-hint">Used to estimate mortgage interest tax savings</small>
+        <small class="field-hint">
+          Estimates your tax savings on mortgage interest, on up to $750,000 of the loan.
+          Assumes you itemize deductions.
+        </small>
       </div>
 
       <fieldset class="field">
@@ -168,7 +171,7 @@
               (ngModelChange)="onCostInput(realEstateTax, 'dollar', $event)" />
           </div>
         </div>
-        <small class="field-hint">% of price or $ per year. Enter either one.</small>
+        <small class="field-hint">Per year, as a % of the price or in dollars. Enter either one.</small>
       </fieldset>
 
       <fieldset class="field">
@@ -191,7 +194,7 @@
               (ngModelChange)="onCostInput(homeOwnerIns, 'dollar', $event)" />
           </div>
         </div>
-        <small class="field-hint">% of price or $ per year. Enter either one.</small>
+        <small class="field-hint">Per year, as a % of the price or in dollars. Enter either one.</small>
       </fieldset>
 
       <div class="field">
@@ -227,7 +230,7 @@
             class="input has-prefix" placeholder="0"
             [(ngModel)]="ownerUtilities" (ngModelChange)="recalculate()" />
         </div>
-        <small class="field-hint">Per year, as the owner</small>
+        <small class="field-hint">Per year, if you buy</small>
       </div>
 
       <div class="field">
@@ -241,7 +244,7 @@
             class="input has-prefix" placeholder="0"
             [(ngModel)]="ownerOther" (ngModelChange)="recalculate()" />
         </div>
-        <small class="field-hint">Per year, as the owner</small>
+        <small class="field-hint">Per year, if you buy</small>
       </div>
 
       <div class="field">
@@ -256,7 +259,7 @@
       </div>
 
       <fieldset class="field pledge-split">
-        <legend class="field-label">Pledge account return <span class="legend-note">(on 20% of the price, 100% financing only)</span></legend>
+        <legend class="field-label">Pledge account return <span class="legend-note">(100% financing only)</span></legend>
         <div class="dual-input">
           <div class="split-part">
             <label class="split-label" for="pledgeReturn">Paid toward monthly cost</label>
@@ -279,13 +282,15 @@
         </div>
         @if (pledgeReturnTooHigh && !needsRate) {
           <small class="field-error">
-            Too high: pledge income would cover all interest, tax and insurance.
+            Too high: pledge income would cover every cost that rises with the price, so there'd be no maximum.
             Use less than {{ maxPledgeReturn | number: "1.0-2" }}% toward the monthly cost.
           </small>
         } @else {
           <small class="field-hint" id="pledgeTotal">
-            = {{ totalPledgeReturn | number: "1.0-2" }}% total yearly return. Only the first part lowers the monthly cost;
-            the second grows in Net worth below.
+            With 100% financing, you pledge investments as collateral instead of making a down payment.
+            These returns apply to 20% of the price, the down payment you keep invested.
+            Total: {{ totalPledgeReturn | number: "1.0-2" }}% a year. The first part is pledge income, which lowers your
+            monthly cost. The second compounds monthly and counts toward Net worth below.
           </small>
         }
       </fieldset>
@@ -296,12 +301,15 @@
   @if (mode === 'rent') {
     <div>
       <h2 class="results-heading">What your rent could buy</h2>
-      <p class="results-subheading">The highest price where owning costs the same as renting each month.</p>
+      <p class="results-subheading">The highest price where your monthly cost to own, after tax savings and any pledge income, equals your cost to rent.</p>
     </div>
   } @else {
     <div>
       <h2 class="results-heading">Your monthly cost to own</h2>
-      <p class="results-subheading">What this home costs each month after tax savings and pledge income.</p>
+      <p class="results-subheading">
+        What this home costs each month after tax savings and any pledge income.
+        If 100% financing costs less, the difference is added to the pledged investments every month.
+      </p>
     </div>
   }
 
@@ -356,14 +364,14 @@
               @if (mode === 'price') {
                 <!-- 100% costs less per month: the difference goes into pledged investments -->
                 <div class="stat-row">
-                  <dt>Savings invested per month</dt>
+                  <dt>Monthly cost savings invested</dt>
                   <dd id="ioSavingsInvested">{{ formatNumberWithCommas(monthlyPledgeAddition) }}</dd>
                 </div>
               }
             </dl>
 
             <details class="breakdown">
-              <summary>{{ breakdownSummary }}</summary>
+              <summary>How this is calculated</summary>
               <table class="breakdown-table">
                 <tbody>
                   @for (line of interestOnlyBreakdown; track line.label) {
@@ -382,13 +390,13 @@
                     <td class="line-amount">{{ formatSignedCurrency(interestOnlyYearlyTotal) }}</td>
                   </tr>
                   <tr class="grand-total">
-                    <td>÷ 12 = per month</td>
+                    <td>Total per month (÷ 12)</td>
                     <td class="line-amount" id="ioMonthlyTotal">{{ formatSignedCurrency(interestOnlyYearlyTotal / 12) }}</td>
                   </tr>
                 </tbody>
               </table>
               @if (mode === 'rent' && matchesRent(interestOnlyYearlyTotal / 12)) {
-                <span class="match-badge">✓ Equals your monthly rent</span>
+                <span class="match-badge">✓ Equals your monthly cost to rent</span>
               }
             </details>
           }
@@ -443,14 +451,14 @@
             @if (mode === 'price') {
               <!-- Matches the 100% card's row; the 80% buyer doesn't invest savings -->
               <div class="stat-row">
-                <dt>Savings invested per month</dt>
+                <dt>Monthly cost savings invested</dt>
                 <dd id="amortSavingsInvested">{{ formatNumberWithCommas(0) }}</dd>
               </div>
             }
           </dl>
 
           <details class="breakdown">
-            <summary>{{ breakdownSummary }}</summary>
+            <summary>How this is calculated</summary>
             <table class="breakdown-table">
               <tbody>
                 @for (line of amortizedBreakdown; track line.label) {
@@ -469,13 +477,13 @@
                   <td class="line-amount" id="amortYearlyTotal">{{ formatSignedCurrency(amortizedYearlyTotal) }}</td>
                 </tr>
                 <tr class="grand-total">
-                  <td>÷ 12 = per month</td>
+                  <td>Total per month (÷ 12)</td>
                   <td class="line-amount" id="amortMonthlyTotal">{{ formatSignedCurrency(amortizedMonthlyTotal) }}</td>
                 </tr>
               </tbody>
             </table>
             @if (mode === 'rent' && matchesRent(amortizedMonthlyTotal)) {
-              <span class="match-badge">✓ Equals your monthly rent</span>
+              <span class="match-badge">✓ Equals your monthly cost to rent</span>
             }
           </details>
         } @else {
@@ -529,7 +537,7 @@
                     }
                   </div>
 
-                  <div class="la-plot" role="group" aria-label="Pledged investments by year. Hover or focus a year for its value; the Each year table in the Net worth card lists them all.">
+                  <div class="la-plot" role="group" aria-label="Pledged investments by year. Hover or focus a year for its value; the Pledged investments by year table in the Net worth card lists them all.">
                     @for (tick of lookAheadTicks; track tick) {
                       <div class="la-grid" [style.bottom.%]="(tick / lookAheadTop) * 100"></div>
                     }
@@ -688,12 +696,12 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title" id="netWorthUnavailableHeading">Net worth</h3>
-                <p class="card-subtitle">In {{ loanTermYears }} years with 100% financing.</p>
+                <p class="card-subtitle">From this purchase, in {{ loanTermYears }} years with 100% financing.</p>
               </div>
             </div>
             <p class="empty-state">
-              No maximum price, so there's no home or loan to add up.
-              Lower the return paid toward the monthly cost in Loan &amp; property to see it.
+              There's no maximum price, so there's no net worth to show.
+              Lower "Paid toward monthly cost" in Loan &amp; property to see it.
             </p>
           </section>
         }
@@ -711,8 +719,8 @@
       <p class="empty-state">
         <strong>No price fits this rent.</strong>
         Costs that don't depend on the price already add up to
-        {{ formatPrice(fixedCostsPerYear) }}/yr ({{ formatNumberWithCommas(fixedCostsPerYear / 12) }}/mo),
-        which uses up your whole {{ formatNumberWithCommas(rentMonthlyPayment) }} rent:
+        {{ formatPrice(fixedCostsPerYear) }}/yr ({{ formatNumberWithCommas(fixedCostsPerYear / 12) }}/mo).
+        Your cost to rent is {{ formatNumberWithCommas(rentMonthlyPayment) }}/mo, so nothing is left for a loan. Yearly costs:
         @for (item of fixedCostItems; track item.label; let last = $last) {
           {{ item.label }} {{ formatPrice(item.amount) }}{{ last ? '.' : ' ·' }}
         }
@@ -722,14 +730,15 @@
   }
 
   <!-- One scenario's Net worth card; the two cards differ only in their lines and
-       their year-by-year table (Each year for 100%, Amortization schedule for 80%) -->
+       their year-by-year table (Pledged investments by year for 100%, Amortization
+       schedule for 80%) -->
   <ng-template #netWorthCard let-id="id" let-financing="financing" let-price="price"
     let-homeValue="homeValue" let-lines="lines" let-total="total" let-table="table">
     <section class="card future-card net-worth" [attr.aria-labelledby]="id + 'Heading'">
       <div class="card-header">
         <div>
           <h3 class="card-title" [id]="id + 'Heading'">Net worth</h3>
-          <p class="card-subtitle">In {{ loanTermYears }} years with {{ financing }} financing.</p>
+          <p class="card-subtitle">From this purchase, in {{ loanTermYears }} years with {{ financing }} financing.</p>
         </div>
       </div>
 
@@ -738,13 +747,13 @@
         <p class="look-ahead-value money" [id]="id">{{ formatWholeDollarsSigned(total) }}</p>
         @if (hasHomeGrowth) {
           <p class="look-ahead-detail">
-            Home value grows {{ homeGrowthRate | number: "1.0-2" }}% a year,
+            At {{ formatRate(homeGrowthRate) }} a year, the home value goes
             from {{ formatWholeDollars(price) }} to {{ formatWholeDollars(homeValue) }}.
           </p>
         } @else {
           <p class="look-ahead-detail home-growth-prompt">
-            Home value stays at the purchase price. Enter a Home value growth rate
-            in Loan &amp; property to see it change.
+            Assumes the home value stays at the purchase price. To change that,
+            enter "Home value growth" in Loan &amp; property.
           </p>
         }
       </div>
@@ -780,7 +789,7 @@
        cheaper); each row adds up: last year + added + growth. -->
   <ng-template #eachYearTable>
     <details class="breakdown">
-      <summary>Each year</summary>
+      <summary>Pledged investments by year</summary>
       <div class="table-scroll">
         <table class="breakdown-table look-ahead-table" id="eachYearTable" [class.compact-table]="mode === 'price'">
           <thead>
@@ -889,6 +898,7 @@
   </ng-template>
 
   <footer class="disclaimer">
-    This tool is for illustrative purposes only and does not constitute financial advice.
+    These are estimates, not financial or tax advice. They don't include closing costs or future changes
+    in rent, taxes or insurance.
   </footer>
 </main>

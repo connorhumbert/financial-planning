@@ -738,7 +738,7 @@ describe('RentVsPurchaseComponent', () => {
     });
   });
 
-  describe('breakdowns ("How this adds up to your rent")', () => {
+  describe('breakdowns ("How this is calculated")', () => {
     beforeEach(() => {
       component.maintenance = 3000;
       component.hoaDues = 2400;
@@ -946,7 +946,7 @@ describe('RentVsPurchaseComponent', () => {
       });
 
       it('lists other monthly costs beside Other', () => {
-        expect(items('other')).toEqual(["Renter's insurance", 'Parking fee', 'Trash removal', 'Pet rent']);
+        expect(items('other')).toEqual(["Renter's insurance", 'Parking', 'Pet rent']);
         expect(button('other').getAttribute('aria-label')).toBe('Other monthly costs');
         expect(tip('other').querySelector('.info-tip-note')!.textContent).toContain('divide by 12');
       });
@@ -980,7 +980,7 @@ describe('RentVsPurchaseComponent', () => {
           const field = tip(id).closest('.field')!;
           expect(field.querySelector(`#${id}`)).withContext(id).not.toBeNull();
           expect(field.closest('.assumptions-grid')).withContext(id).not.toBeNull();
-          expect(field.querySelector('.field-hint')!.textContent!.trim()).withContext(id).toBe('Per year, as the owner');
+          expect(field.querySelector('.field-hint')!.textContent!.trim()).withContext(id).toBe('Per year, if you buy');
           expect(button(id).type).withContext(id).toBe('button');
           expect(button(id).getAttribute('aria-describedby')).withContext(id).toBe(`${id}Tip`);
           expect(tip(id).querySelector(`#${id}Tip`)!.getAttribute('role')).withContext(id).toBe('tooltip');
@@ -1118,6 +1118,18 @@ describe('RentVsPurchaseComponent', () => {
       expect(el.querySelectorAll('.breakdown-table tr').length).toBeGreaterThan(10);
     });
 
+    it('says the breakdowns equal the cost to rent, which includes utilities', () => {
+      component.rentUtilities = 200;
+      setRent(3000);
+      fixture.detectChanges();
+      const badges = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.match-badge'), b => b.textContent!.trim());
+
+      expect(badges).toEqual(['✓ Equals your monthly cost to rent', '✓ Equals your monthly cost to rent']);
+      expect(text('#ioMonthlyTotal')).toBe('$3,200.00');
+      expect(text('#amortMonthlyTotal')).toBe('$3,200.00');
+    });
+
     it('lays out both breakdowns the same: yearly total, then ÷ 12', () => {
       setRent(4000);
       fixture.detectChanges();
@@ -1128,8 +1140,8 @@ describe('RentVsPurchaseComponent', () => {
           .map(td => td.textContent?.trim());
 
       expect(tables.length).toBe(2);
-      expect(totalLabels(tables[0])).toEqual(['Total per year', '÷ 12 = per month']);
-      expect(totalLabels(tables[1])).toEqual(['Total per year', '÷ 12 = per month']);
+      expect(totalLabels(tables[0])).toEqual(['Total per year', 'Total per month (÷ 12)']);
+      expect(totalLabels(tables[1])).toEqual(['Total per year', 'Total per month (÷ 12)']);
       expect(text('#amortYearlyTotal')).toBe(component.formatSignedCurrency(component.amortizedYearlyTotal));
     });
 
@@ -1560,7 +1572,8 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(text('#fixedCostsNotice')).toBe(
         "No price fits this rent. Costs that don't depend on the price already add up to $63,000/yr " +
-        '($5,250.00/mo), which uses up your whole $4,000.00 rent: Property tax $60,000 · Maintenance $3,000. ' +
+        '($5,250.00/mo). Your cost to rent is $4,000.00/mo, so nothing is left for a loan. ' +
+        'Yearly costs: Property tax $60,000 · Maintenance $3,000. ' +
         'Lower these in Loan & property to see a price.'
       );
       expect(el.querySelector('.result-price')).toBeNull();
@@ -1711,7 +1724,7 @@ describe('RentVsPurchaseComponent', () => {
         expect(text('.look-ahead')).not.toContain('equity');
       });
 
-      it('charts today plus all 30 years; its Each year table is in Net worth', () => {
+      it('charts today plus all 30 years; its Pledged investments by year table is in Net worth', () => {
         setRent(4000);
         fixture.detectChanges();
 
@@ -1744,8 +1757,8 @@ describe('RentVsPurchaseComponent', () => {
         expect(el().querySelector('#growthPrompt')).toBeNull();
         expect(text('#investmentsYear30'))
           .toBe(component.formatWholeDollars(component.purchasePriceExact * 0.2 * Math.pow(1 + 0.03 / 12, 360)));
-        expect(text('#pledgeTotal')).toContain('= 7% total yearly return');
-        expect(text('#pledgeTotal')).toContain('the second grows in Net worth below');
+        expect(text('#pledgeTotal')).toContain('Total: 7% a year');
+        expect(text('#pledgeTotal')).toContain('counts toward Net worth below');
 
         typeInto(el().querySelector<HTMLInputElement>('#pledgeGrowthReturn')!, '');
         expect(el().querySelector('#growthPrompt')).not.toBeNull();
@@ -2133,7 +2146,7 @@ describe('RentVsPurchaseComponent', () => {
       const cells = (year: number) =>
         Array.from(el().querySelectorAll('#eachYearTable tbody tr')[year].querySelectorAll('td'), td => td.textContent?.trim());
 
-      it('adds an Added column to the Each year table, with each year\'s total', () => {
+      it('adds an Added column to the Pledged investments by year table, with each year\'s total', () => {
         usePrice(500_000);
         fixture.detectChanges();
 
@@ -2163,7 +2176,7 @@ describe('RentVsPurchaseComponent', () => {
         expect(el().querySelector('#addedHeading')).toBeNull();
       });
 
-      it('shows "Savings invested per month" on both cards: the savings on 100%, $0.00 on 80%', () => {
+      it('shows "Monthly cost savings invested" on both cards: the savings on 100%, $0.00 on 80%', () => {
         usePrice(500_000);
         fixture.detectChanges();
         const labels = (card: number) => Array.from(
@@ -2171,8 +2184,8 @@ describe('RentVsPurchaseComponent', () => {
 
         expect(labels(0).length).toBe(7);
         expect(labels(1).length).toBe(7);
-        expect(labels(0)[6]).toBe('Savings invested per month');
-        expect(labels(1)[6]).toBe('Savings invested per month');
+        expect(labels(0)[6]).toBe('Monthly cost savings invested');
+        expect(labels(1)[6]).toBe('Monthly cost savings invested');
         expect(text('#ioSavingsInvested')).toBe('$381.54');
         expect(text('#amortSavingsInvested')).toBe('$0.00');
       });
@@ -2324,7 +2337,7 @@ describe('RentVsPurchaseComponent', () => {
         expect(netWorthRow()!.firstElementChild?.id).toBe('netWorthUnavailable');
       });
 
-      it('puts the Each year table in the 100% card', () => {
+      it('puts the Pledged investments by year table in the 100% card', () => {
         component.pledgeGrowthReturn = 3;
         usePrice(1_000_000);
         fixture.detectChanges();
@@ -2332,7 +2345,7 @@ describe('RentVsPurchaseComponent', () => {
         const table = io.querySelector('.look-ahead-table')!;
         const bodyRows = table.querySelectorAll('tbody tr');
 
-        expect(io.querySelector('details > summary')?.textContent?.trim()).toBe('Each year');
+        expect(io.querySelector('details > summary')?.textContent?.trim()).toBe('Pledged investments by year');
         expect(Array.from(table.querySelectorAll('th'), th => th.textContent?.trim()))
           .toEqual(['Year', 'Pledged investments', `Added (${component.formatNumberWithCommas(component.monthlyPledgeAddition)}/mo)`, 'Growth']);
         expect(bodyRows.length).toBe(31);
@@ -2341,7 +2354,7 @@ describe('RentVsPurchaseComponent', () => {
         expect(bodyRows[30].querySelectorAll('td')[1].textContent?.trim())
           .toBe(component.formatWholeDollars(component.lookAheadRows[30].investments));
         expect(io.querySelector('.schedule-table')).toBeNull();
-        expect(amort.textContent).not.toContain('Each year');
+        expect(amort.textContent).not.toContain('Pledged investments by year');
       });
 
       it('puts the Amortization schedule in the 80% card', () => {
@@ -2421,7 +2434,17 @@ describe('RentVsPurchaseComponent', () => {
         expect(el().querySelector('.home-growth-prompt')).toBeNull();
         expect(text('#netWorth80')).toBe('$2,427,262');
         expect(el().querySelector('#netWorth80Total .line-amount')?.textContent?.trim()).toBe('$2,427,262');
-        expect(text('.net-worth .look-ahead-detail')).toBe('Home value grows 3% a year, from $1,000,000 to $2,427,262.');
+        expect(text('.net-worth .look-ahead-detail')).toBe('At 3% a year, the home value goes from $1,000,000 to $2,427,262.');
+      });
+
+      it('words a falling home value correctly, with a true minus sign', () => {
+        component.homeGrowthRate = -3;
+        usePrice(1_000_000);
+        fixture.detectChanges();
+
+        const value = component.formatWholeDollars(1_000_000 * 0.97 ** 30);
+        expect(text('.net-worth .look-ahead-detail')).toBe(`At −3% a year, the home value goes from $1,000,000 to ${value}.`);
+        expect(component.ioNetWorthLines[0].detail).toBe('−3% a year');
       });
 
       it('lists the lines: 100% subtracts the loan, 80% shows it paid off', () => {
@@ -2432,6 +2455,7 @@ describe('RentVsPurchaseComponent', () => {
 
         expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Loan balance']);
         expect(io.textContent).toContain('−$1,000,000');
+        expect(io.textContent).toContain('assumes interest-only payments for all 30 years');
         expect(labels(amort)).toEqual(['Home value', 'Loan balance']);
         expect(amort.textContent).toContain('paid off in year 30');
       });
