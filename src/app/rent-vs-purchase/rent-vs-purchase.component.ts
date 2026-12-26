@@ -142,10 +142,10 @@ export class RentVsPurchaseComponent {
   // They start empty (0%), like the other assumptions.
   realEstateTax: CostInput = { mode: 'percent', value: null };
   homeOwnerIns: CostInput = { mode: 'percent', value: null };
-  maintenance: number | null = null; // $ per year
-  hoaDues: number | null = null;     // $ per year
-  ownerUtilities: number | null = null; // $ per year, paid as the owner
-  ownerOther: number | null = null;     // $ per year, paid as the owner
+  maintenance: number | null = null; // $ per month
+  hoaDues: number | null = null;     // $ per month
+  ownerUtilities: number | null = null; // $ per month, paid as the owner
+  ownerOther: number | null = null;     // $ per month, paid as the owner
 
   // Yearly return (%) on the pledged 20% of the price, paid toward the monthly cost
   pledgeReturn: number | null = null;
@@ -230,14 +230,14 @@ export class RentVsPurchaseComponent {
     id: 'ownerUtilities',
     title: "Utilities you'd pay as an owner",
     items: ['Electricity', 'Gas', 'Water & sewer', 'Heating oil or propane', 'Internet', 'Trash & recycling'],
-    note: 'Enter a yearly total: for a monthly bill, multiply by 12. Skip any your HOA dues already cover.',
+    note: 'Enter a monthly amount. For a yearly bill, divide by 12. Skip any your HOA dues already cover.',
     narrowAlign: 'start',
   };
   readonly ownerOtherTip: InfoTip = {
     id: 'ownerOther',
-    title: 'Other yearly costs of owning',
+    title: 'Other monthly costs of owning',
     items: ['Flood or earthquake insurance', 'Pest control', 'Lawn care & landscaping', 'Snow removal', 'Security monitoring'],
-    note: 'Enter a yearly total: for a monthly cost, multiply by 12. Skip anything you counted under Maintenance.',
+    note: 'Enter a monthly amount. For a yearly cost, divide by 12. Skip anything you counted under Maintenance.',
     narrowAlign: 'start',
   };
   // Optional boxes the user left as they were and moved past.
@@ -496,10 +496,10 @@ export class RentVsPurchaseComponent {
     this.fixedCostItems = [
       { label: 'Property tax', amount: this.costFixedDollars(this.realEstateTax) },
       { label: 'Home insurance', amount: this.costFixedDollars(this.homeOwnerIns) },
-      { label: 'Maintenance', amount: Number(this.maintenance) || 0 },
-      { label: 'HOA dues', amount: Number(this.hoaDues) || 0 },
-      { label: 'Utilities', amount: Number(this.ownerUtilities) || 0 },
-      { label: 'Other costs', amount: Number(this.ownerOther) || 0 },
+      { label: 'Maintenance', amount: this.yearlyFromMonthly(this.maintenance) },
+      { label: 'HOA dues', amount: this.yearlyFromMonthly(this.hoaDues) },
+      { label: 'Utilities', amount: this.yearlyFromMonthly(this.ownerUtilities) },
+      { label: 'Other costs', amount: this.yearlyFromMonthly(this.ownerOther) },
     ].filter(item => item.amount !== 0);
     this.purchasePriceExact = this.pledgeReturnTooHigh ? 0
       : this.maxInterestOnlyPrice(annualBudget - fixedCosts, costPerDollar, rate * bracket);
@@ -815,10 +815,10 @@ export class RentVsPurchaseComponent {
     const yearlyCost = (cost: CostInput, price: number) =>
       cost.mode === 'percent' ? ((Number(cost.value) || 0) / 100) * price : Number(cost.value) || 0;
     const shareOfPrice = (amount: number, price: number) => (price > 0 ? pct(amount / price) : '');
-    const maintenance = Number(this.maintenance) || 0;
-    const hoa = Number(this.hoaDues) || 0;
-    const utilities = Number(this.ownerUtilities) || 0;
-    const other = Number(this.ownerOther) || 0;
+    const maintenance = this.yearlyFromMonthly(this.maintenance);
+    const hoa = this.yearlyFromMonthly(this.hoaDues);
+    const utilities = this.yearlyFromMonthly(this.ownerUtilities);
+    const other = this.yearlyFromMonthly(this.ownerOther);
 
     // 100% financing: yearly lines, total ÷ 12 = monthly
     const P = this.purchasePriceExact;
@@ -884,11 +884,17 @@ export class RentVsPurchaseComponent {
       : loan * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths)));
   }
 
-  // Flat yearly costs that don't depend on the price: maintenance, HOA dues,
-  // utilities and other costs (all entered per year).
+  // The boxes for maintenance, HOA dues, utilities and other costs are $ per month;
+  // the calculations work in $ per year.
+  private yearlyFromMonthly(monthly: number | null): number {
+    return (Number(monthly) || 0) * 12;
+  }
+
+  // Flat costs per year that don't depend on the price: maintenance, HOA dues,
+  // utilities and other costs (all entered per month).
   yearlyFlatCosts(): number {
-    return (Number(this.maintenance) || 0) + (Number(this.hoaDues) || 0)
-      + (Number(this.ownerUtilities) || 0) + (Number(this.ownerOther) || 0);
+    return this.yearlyFromMonthly(this.maintenance) + this.yearlyFromMonthly(this.hoaDues)
+      + this.yearlyFromMonthly(this.ownerUtilities) + this.yearlyFromMonthly(this.ownerOther);
   }
 
   // Highest price P where  P × costPerDollar − deductionPerDollar × min(P, cap) ≤ budget,

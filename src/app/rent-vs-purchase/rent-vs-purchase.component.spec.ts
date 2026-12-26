@@ -249,8 +249,8 @@ describe('RentVsPurchaseComponent', () => {
       component.taxBracket = 30;
       component.realEstateTax = { mode: 'percent', value: 1 };
       component.homeOwnerIns = { mode: 'percent', value: 0.25 };
-      component.maintenance = 3000;
-      component.hoaDues = 2400;
+      component.maintenance = 250;
+      component.hoaDues = 200;
       setRent(4000);
 
       expectWithin(component.downPaymentPurchasePrice, 765_404, 1);
@@ -293,8 +293,8 @@ describe('RentVsPurchaseComponent', () => {
       component.taxBracket = 15;
       component.realEstateTax = { mode: 'dollar', value: 7000 };
       component.homeOwnerIns = { mode: 'dollar', value: 1800 };
-      component.maintenance = 5000;
-      component.hoaDues = 4200;
+      component.maintenance = 5000 / 12;
+      component.hoaDues = 350;
       setRent(4000);
 
       // $7,000 + $1,800 + $5,000 + $4,200 a year
@@ -306,8 +306,8 @@ describe('RentVsPurchaseComponent', () => {
       setRent(4000);
       const without = component.downPaymentPurchasePrice;
 
-      component.ownerUtilities = 3600; // $300/month
-      component.ownerOther = 1200;     // $100/month
+      component.ownerUtilities = 300;
+      component.ownerOther = 100;
       component.recalculate();
 
       expect(component.downPaymentPurchasePrice).toBeLessThan(without);
@@ -315,9 +315,9 @@ describe('RentVsPurchaseComponent', () => {
       expectWithin(longhandMonthlyCost(6, { maintenancePerYear: 3600, hoaPerYear: 1200 }), 4000, 0.1);
     });
 
-    it('includes utilities and other costs (both $ per year)', () => {
-      component.ownerUtilities = 3600; // $300/month
-      component.ownerOther = 1200;     // $100/month
+    it('includes utilities and other costs (both $ per month)', () => {
+      component.ownerUtilities = 300;
+      component.ownerOther = 100;
       setRent(4000);
       const withCosts = component.downPaymentPurchasePrice;
 
@@ -329,9 +329,9 @@ describe('RentVsPurchaseComponent', () => {
       expectWithin(withCosts, component.downPaymentPurchasePrice, 1);
     });
 
-    it('includes maintenance and HOA dues (both $ per year)', () => {
-      component.maintenance = 6000; // $500/month
-      component.hoaDues = 3000;     // $250/month
+    it('includes maintenance and HOA dues (both $ per month)', () => {
+      component.maintenance = 500;
+      component.hoaDues = 250;
       setRent(4000);
       const withCosts = component.downPaymentPurchasePrice;
 
@@ -549,10 +549,10 @@ describe('RentVsPurchaseComponent', () => {
         expect(component.purchasePrice).toBe(0);
       });
 
-      it('includes maintenance and HOA dues (both $ per year)', () => {
+      it('includes maintenance and HOA dues (both $ per month)', () => {
         component.taxBracket = 30;
-        component.maintenance = 6000;
-        component.hoaDues = 3000;
+        component.maintenance = 500;
+        component.hoaDues = 250;
         setRent(4000);
 
         // $6,000 + $3,000 = $9,000 a year of flat costs
@@ -563,8 +563,8 @@ describe('RentVsPurchaseComponent', () => {
         component.taxBracket = 15;
         component.realEstateTax = { mode: 'dollar', value: 7000 };
         component.homeOwnerIns = { mode: 'dollar', value: 1800 };
-        component.maintenance = 5000;
-        component.hoaDues = 4200;
+        component.maintenance = 5000 / 12;
+        component.hoaDues = 350;
         setRent(4000);
 
         // $7,000 + $1,800 + $5,000 + $4,200 = $18,000 a year of flat costs
@@ -579,8 +579,8 @@ describe('RentVsPurchaseComponent', () => {
         setRent(4000);
         const without = component.purchasePrice;
 
-        component.ownerUtilities = 3600;
-        component.ownerOther = 1200;
+        component.ownerUtilities = 300;
+        component.ownerOther = 100;
         component.recalculate();
 
         expect(component.purchasePrice).toBeLessThan(without);
@@ -597,7 +597,7 @@ describe('RentVsPurchaseComponent', () => {
         setRent(4000);
         const without = component.purchasePrice;
 
-        component.hoaDues = 3600;
+        component.hoaDues = 300;
         component.onRentMonthlyPaymentChange();
 
         expect(component.purchasePrice).toBeLessThan(without);
@@ -615,7 +615,7 @@ describe('RentVsPurchaseComponent', () => {
 
       it('applies the same flat $ amounts to both columns', () => {
         component.onCostInput(component.realEstateTax, 'dollar', 4000);
-        component.hoaDues = 2400;
+        component.hoaDues = 200;
         setRent(4000);
 
         // Same $4,000 tax in both columns; each column shows its own % of price
@@ -740,10 +740,10 @@ describe('RentVsPurchaseComponent', () => {
 
   describe('breakdowns ("How this is calculated")', () => {
     beforeEach(() => {
-      component.maintenance = 3000;
-      component.hoaDues = 2400;
-      component.ownerUtilities = 3600;
-      component.ownerOther = 1200;
+      component.maintenance = 250;
+      component.hoaDues = 200;
+      component.ownerUtilities = 300;
+      component.ownerOther = 100;
       setRent(4000);
     });
 
@@ -830,15 +830,15 @@ describe('RentVsPurchaseComponent', () => {
 
     const inputSets: { name: string; apply: () => void }[] = [
       { name: 'defaults', apply: () => {} },
-      { name: 'maintenance + HOA', apply: () => { component.maintenance = 3000; component.hoaDues = 2400; } },
-      { name: 'utilities + other', apply: () => { component.ownerUtilities = 3600; component.ownerOther = 1150.5; } },
+      { name: 'maintenance + HOA', apply: () => { component.maintenance = 250; component.hoaDues = 200; } },
+      { name: 'utilities + other', apply: () => { component.ownerUtilities = 300; component.ownerOther = 95.88; } },
       {
         name: 'costs entered in $',
         apply: () => {
           component.realEstateTax = { mode: 'dollar', value: 7000 };
           component.homeOwnerIns = { mode: 'dollar', value: 1800 };
-          component.maintenance = 5000;
-          component.hoaDues = 4200;
+          component.maintenance = 5000 / 12;
+          component.hoaDues = 350;
         },
       },
       { name: '15% bracket, 6.875% rate', apply: () => { component.taxBracket = 15; component.rate = 6.875; } },
@@ -975,12 +975,12 @@ describe('RentVsPurchaseComponent', () => {
           'Electricity', 'Gas', 'Water & sewer', 'Heating oil or propane', 'Internet', 'Trash & recycling',
         ]);
         expect(button('ownerUtilities').getAttribute('aria-label')).toBe("Utilities you'd pay as an owner");
-        expect(tip('ownerUtilities').querySelector('.info-tip-note')!.textContent).toContain('multiply by 12');
+        expect(tip('ownerUtilities').querySelector('.info-tip-note')!.textContent).toContain('divide by 12');
         expect(items('ownerOther')).toEqual([
           'Flood or earthquake insurance', 'Pest control', 'Lawn care & landscaping', 'Snow removal', 'Security monitoring',
         ]);
-        expect(button('ownerOther').getAttribute('aria-label')).toBe('Other yearly costs of owning');
-        expect(tip('ownerOther').querySelector('.info-tip-note')!.textContent).toContain('multiply by 12');
+        expect(button('ownerOther').getAttribute('aria-label')).toBe('Other monthly costs of owning');
+        expect(tip('ownerOther').querySelector('.info-tip-note')!.textContent).toContain('divide by 12');
       });
 
       it('gives the owner bubbles labels of their own, in the Loan & property fields', () => {
@@ -988,7 +988,7 @@ describe('RentVsPurchaseComponent', () => {
           const field = tip(id).closest('.field')!;
           expect(field.querySelector(`#${id}`)).withContext(id).not.toBeNull();
           expect(field.closest('.assumptions-grid')).withContext(id).not.toBeNull();
-          expect(field.querySelector('.field-hint')!.textContent!.trim()).withContext(id).toBe('Per year, if you buy');
+          expect(field.querySelector('.field-hint')!.textContent!.trim()).withContext(id).toBe('Per month, if you buy');
           expect(button(id).type).withContext(id).toBe('button');
           expect(button(id).getAttribute('aria-describedby')).withContext(id).toBe(`${id}Tip`);
           expect(tip(id).querySelector(`#${id}Tip`)!.getAttribute('role')).withContext(id).toBe('tooltip');
@@ -1115,8 +1115,8 @@ describe('RentVsPurchaseComponent', () => {
     });
 
     it('shows both breakdowns equal to the rent', () => {
-      component.maintenance = 3000;
-      component.hoaDues = 2400;
+      component.maintenance = 250;
+      component.hoaDues = 200;
       setRent(4000);
       fixture.detectChanges();
       const el: HTMLElement = fixture.nativeElement;
@@ -1154,8 +1154,8 @@ describe('RentVsPurchaseComponent', () => {
     });
 
     it('shows both breakdowns totalling exactly $48,000.00 / $4,000.00 for $4,000 rent', () => {
-      component.maintenance = 3000;
-      component.hoaDues = 2400;
+      component.maintenance = 250;
+      component.hoaDues = 200;
       setRent(4000);
       fixture.detectChanges();
       const el: HTMLElement = fixture.nativeElement;
@@ -1309,8 +1309,8 @@ describe('RentVsPurchaseComponent', () => {
 
     it('is the reverse of the rent calculator', () => {
       component.taxBracket = 30;
-      component.maintenance = 3000;
-      component.hoaDues = 2400;
+      component.maintenance = 250;
+      component.hoaDues = 200;
       component.setMode('rent');
       setRent(4000);
       const [ioPrice, amortPrice] = [component.purchasePrice, component.downPaymentPurchasePrice];
@@ -1337,8 +1337,8 @@ describe('RentVsPurchaseComponent', () => {
       component.taxBracket = 15;
       component.realEstateTax = { mode: 'dollar', value: 7000 };
       component.homeOwnerIns = { mode: 'dollar', value: 1800 };
-      component.maintenance = 5000;
-      component.hoaDues = 4200;
+      component.maintenance = 5000 / 12;
+      component.hoaDues = 350;
       setPrice(600_000);
 
       // 36,000 interest + 18,000 flat costs − 5,400 tax savings − 4,800 pledge income
@@ -1347,12 +1347,12 @@ describe('RentVsPurchaseComponent', () => {
       expectWithin(component.amortMonthlyCost, amortExpected, 0.001);
     });
 
-    it('adds utilities and other costs (per year) to the monthly cost', () => {
+    it('adds utilities and other costs (per month) to the monthly cost', () => {
       setPrice(600_000);
       const before = [component.ioMonthlyCost, component.amortMonthlyCost];
 
-      component.ownerUtilities = 3600;
-      component.ownerOther = 1200;
+      component.ownerUtilities = 300;
+      component.ownerOther = 100;
       component.recalculate();
 
       // $4,800 a year = $400 a month, on both sides
@@ -1635,7 +1635,7 @@ describe('RentVsPurchaseComponent', () => {
 
     it('flags property tax in $ that is more than the rent, and lists what adds up', () => {
       component.realEstateTax = { mode: 'dollar', value: 60_000 };
-      component.maintenance = 3000;
+      component.maintenance = 250;
       setRent(4000);
 
       expect(component.fixedCostsExceedRent).toBeTrue();
@@ -1648,27 +1648,27 @@ describe('RentVsPurchaseComponent', () => {
     });
 
     it('flags utilities and other costs that use up the rent, and lists them', () => {
-      component.ownerUtilities = 40_000;
-      component.ownerOther = 8000;
+      component.ownerUtilities = 3300;
+      component.ownerOther = 700;
       setRent(4000);
 
       expect(component.fixedCostsExceedRent).toBeTrue();
       expect(component.fixedCostsPerYear).toBe(48_000);
       expect(component.fixedCostItems).toEqual([
-        { label: 'Utilities', amount: 40_000 },
-        { label: 'Other costs', amount: 8000 },
+        { label: 'Utilities', amount: 39_600 },
+        { label: 'Other costs', amount: 8400 },
       ]);
     });
 
     it('flags fixed costs exactly equal to the rent', () => {
-      component.hoaDues = 48_000;
+      component.hoaDues = 4000;
       setRent(4000);
 
       expect(component.showFixedCostsNotice).toBeTrue();
     });
 
     it('does not flag fixed costs just under the rent, and finds a price', () => {
-      component.hoaDues = 47_999;
+      component.hoaDues = 3999.99;
       setRent(4000);
 
       expect(component.showFixedCostsNotice).toBeFalse();
@@ -1677,7 +1677,7 @@ describe('RentVsPurchaseComponent', () => {
     });
 
     it('does not flag anything before rent is entered', () => {
-      component.hoaDues = 10_000;
+      component.hoaDues = 800;
       setRent(0);
 
       expect(component.showFixedCostsNotice).toBeFalse();
@@ -1695,7 +1695,7 @@ describe('RentVsPurchaseComponent', () => {
 
     it('shows one notice in place of the results, then brings them back once fixed', () => {
       component.realEstateTax = { mode: 'dollar', value: 60_000 };
-      component.maintenance = 3000;
+      component.maintenance = 250;
       setRent(4000);
       fixture.detectChanges();
       const el: HTMLElement = fixture.nativeElement;
@@ -1918,7 +1918,7 @@ describe('RentVsPurchaseComponent', () => {
       });
 
       it('is hidden along with the results when fixed costs use up the rent', () => {
-        component.maintenance = 60_000;
+        component.maintenance = 5000;
         setRent(4000);
         fixture.detectChanges();
 
@@ -2135,7 +2135,7 @@ describe('RentVsPurchaseComponent', () => {
       });
 
       it('is hidden along with the results when fixed costs use up the rent', () => {
-        component.maintenance = 60_000;
+        component.maintenance = 5000;
         setRent(4000);
         fixture.detectChanges();
 
