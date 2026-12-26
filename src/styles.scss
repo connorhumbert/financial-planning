@@ -536,6 +536,12 @@ select.input {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
 }
 
+/* "Start with my rent" is green when selected */
+#rentTab[aria-selected='true'] {
+  background: var(--color-success);
+  color: var(--color-surface);
+}
+
 @media (max-width: 560px) {
   .mode-tabs {
     align-self: stretch;
