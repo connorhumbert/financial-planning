@@ -62,6 +62,8 @@ Then it calls `buildNetWorth()`, which builds the "Net worth" cards (display onl
 - **100% net worth** = home value + pledged investments in year 30 − the original loan (interest-only, so the full price).
 - **80% net worth** = home value − loan balance left (the loan is paid off by year 30, so $0).
 
+Both cards list the same three lines in the same order (Home value, Pledged investments, Loan balance); the 80% card shows $0 for Pledged investments. The user asked for this, so a line added to one card goes on both.
+
 Each line is rounded to whole dollars, and the total is the sum of the rounded lines.
 
 When the flag is on, the two "30 years from now" cards sit side by side in a `.future-row`, which reuses the `.results` grid: 100% on the left, 80% on the right, each under its own column. The two Net worth cards sit in their own `.future-row` (`#netWorthRow`) below, rendered from the `#netWorthCard` template, each ending with its collapsed table. The `.future-card`s share row heights through CSS subgrid (4 rows: header, summary, chart or lines, rest), so their charts and tables line up. When the 100% side has no maximum, placeholder cards (`#lookAheadUnavailable`, `#netWorthUnavailable`) keep the left slots, so the 80% cards stay in their column.

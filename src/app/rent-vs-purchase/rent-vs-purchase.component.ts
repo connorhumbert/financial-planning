@@ -697,6 +697,8 @@ export class RentVsPurchaseComponent {
   //   100%: home value + pledged investments − the loan (interest-only, never paid down)
   //   80%:  home value − the loan balance left (paid off by then, so $0)
   // Home value = price × (1 + home value growth)^years.
+  // Both cards list the same lines in the same order, so they compare line by line:
+  // the 80% side shows $0 for pledged investments.
   private buildNetWorth(): void {
     const growth = (Number(this.homeGrowthRate) || 0) / 100;
     const grow = (price: number) => price * Math.pow(1 + growth, LOAN_TERM_YEARS);
@@ -722,6 +724,7 @@ export class RentVsPurchaseComponent {
     this.amortHomeValue = grow(Q);
     this.amortNetWorthLines = [
       { label: 'Home value', detail: homeDetail, amount: Math.round(this.amortHomeValue) },
+      { label: 'Pledged investments', detail: 'none: the 20% went to the down payment', amount: 0 },
       {
         label: 'Loan balance',
         detail: `paid off in year ${LOAN_TERM_YEARS}`,

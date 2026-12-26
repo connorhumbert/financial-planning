@@ -2257,7 +2257,7 @@ describe('RentVsPurchaseComponent', () => {
         .toEqual([Math.round(home), Math.round(investments), -1_000_000]);
       expect(component.ioNetWorth).toBe(Math.round(home) + Math.round(investments) - 1_000_000);
       expect(component.ioNetWorth).toBe(2_320_811);
-      expect(component.amortNetWorthLines.map(line => line.amount)).toEqual([Math.round(home), 0]);
+      expect(component.amortNetWorthLines.map(line => line.amount)).toEqual([Math.round(home), 0, 0]);
       expect(component.amortNetWorth).toBe(2_427_262);
     });
 
@@ -2464,8 +2464,23 @@ describe('RentVsPurchaseComponent', () => {
         expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Loan balance']);
         expect(io.textContent).toContain('−$1,000,000');
         expect(io.textContent).toContain('assumes interest-only payments for all 30 years');
-        expect(labels(amort)).toEqual(['Home value', 'Loan balance']);
+        expect(labels(amort)).toEqual(labels(io));
         expect(amort.textContent).toContain('paid off in year 30');
+
+        const pledged = amort.querySelectorAll('.net-worth-box tbody tr')[1];
+        expect(pledged.querySelector('.line-label')?.textContent).toBe('Pledged investments');
+        expect(pledged.querySelector('.line-detail')?.textContent).toBe('none: the 20% went to the down payment');
+        expect(pledged.querySelector('.line-amount')?.textContent?.trim()).toBe('$0');
+      });
+
+      it('lists the same lines on both cards on the rent tab too', () => {
+        setRent(4000);
+        fixture.detectChanges();
+        const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
+        const labels = (card: Element) => Array.from(card.querySelectorAll('.line-label')).map(l => l.textContent);
+
+        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Loan balance']);
+        expect(labels(amort)).toEqual(labels(io));
       });
 
       it('keeps the left slot when the 100% side has no maximum', () => {
