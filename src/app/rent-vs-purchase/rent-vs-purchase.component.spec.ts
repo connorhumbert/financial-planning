@@ -1090,12 +1090,12 @@ describe('RentVsPurchaseComponent', () => {
         dt => dt.textContent!.trim());
 
       expect(labels(0)).toEqual([
-        'Down payment (0%)', 'Loan amount (100%)', 'Monthly interest-only payment',
-        'Pledge account (39% of price)', 'Pledge income per year', 'Tax savings per year',
+        'Loan amount (100%)', 'Monthly interest-only payment', 'Tax savings per year',
+        'Down payment (0%)', 'Pledge account (39% of price)', 'Pledge income per year',
       ]);
       expect(labels(1)).toEqual([
-        'Down payment (20%)', 'Loan amount (80%)', 'Monthly principal & interest',
-        'Pledge account', 'Pledge income per year', 'Tax savings per year',
+        'Loan amount (80%)', 'Monthly principal & interest', 'Tax savings per year',
+        'Down payment (20%)', 'Pledge account', 'Pledge income per year',
       ]);
 
       expect(text('#ioDownPayment')).toBe('$0');

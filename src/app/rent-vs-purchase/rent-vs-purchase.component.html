@@ -334,10 +334,6 @@
           @if (!pledgeReturnTooHigh) {
             <dl class="stat-list">
               <div class="stat-row">
-                <dt>Down payment (0%)</dt>
-                <dd id="ioDownPayment">{{ formatWholeDollars(0) }}</dd>
-              </div>
-              <div class="stat-row">
                 <dt>Loan amount (100%)</dt>
                 <dd id="ioLoanAmount">{{ formatWholeDollars(purchasePrice) }}</dd>
               </div>
@@ -346,16 +342,20 @@
                 <dd id="monthlyInterestOnly">{{ formatNumberWithCommas(monthlyInterestOnly) }}</dd>
               </div>
               <div class="stat-row">
+                <dt>Tax savings per year</dt>
+                <dd id="taxSavings">{{ formatWholeDollars(taxSavings) }}</dd>
+              </div>
+              <div class="stat-row">
+                <dt>Down payment (0%)</dt>
+                <dd id="ioDownPayment">{{ formatWholeDollars(0) }}</dd>
+              </div>
+              <div class="stat-row">
                 <dt>Pledge account (39% of price)</dt>
                 <dd id="pledgeAmount">{{ formatWholeDollars(pledgeAmount) }}</dd>
               </div>
               <div class="stat-row">
                 <dt>Pledge income per year</dt>
                 <dd id="incomeFromPledge">{{ formatWholeDollars(incomeFromPledge) }}</dd>
-              </div>
-              <div class="stat-row">
-                <dt>Tax savings per year</dt>
-                <dd id="taxSavings">{{ formatWholeDollars(taxSavings) }}</dd>
               </div>
               @if (mode === 'price') {
                 <!-- 100% costs less per month: the difference goes into pledged investments -->
@@ -421,10 +421,6 @@
 
           <dl class="stat-list">
             <div class="stat-row">
-              <dt>Down payment (20%)</dt>
-              <dd id="downPayment">{{ formatWholeDollars(downPayment) }}</dd>
-            </div>
-            <div class="stat-row">
               <dt>Loan amount (80%)</dt>
               <dd id="mortgageAmountDownPayment">{{ formatWholeDollars(mortgageAmountDownPayment) }}</dd>
             </div>
@@ -433,16 +429,20 @@
               <dd id="monthlyPrincipalAndInterest">{{ formatNumberWithCommas(monthlyPrincipalAndInterest) }}</dd>
             </div>
             <div class="stat-row">
+              <dt>Tax savings per year</dt>
+              <dd id="downPaymentTaxSavings">{{ formatWholeDollars(downPaymentTaxSavings) }}</dd>
+            </div>
+            <div class="stat-row">
+              <dt>Down payment (20%)</dt>
+              <dd id="downPayment">{{ formatWholeDollars(downPayment) }}</dd>
+            </div>
+            <div class="stat-row">
               <dt>Pledge account</dt>
               <dd id="amortPledgeAmount">{{ formatWholeDollars(0) }}</dd>
             </div>
             <div class="stat-row">
               <dt>Pledge income per year</dt>
               <dd id="amortIncomeFromPledge">{{ formatWholeDollars(0) }}</dd>
-            </div>
-            <div class="stat-row">
-              <dt>Tax savings per year</dt>
-              <dd id="downPaymentTaxSavings">{{ formatWholeDollars(downPaymentTaxSavings) }}</dd>
             </div>
             @if (mode === 'price') {
               <!-- Matches the 100% card's row; the 80% buyer doesn't invest savings -->
