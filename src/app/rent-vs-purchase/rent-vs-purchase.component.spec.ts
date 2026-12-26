@@ -1484,38 +1484,73 @@ describe('RentVsPurchaseComponent', () => {
     });
   });
 
-  describe('red box for the next Step 1 entry', () => {
+  describe('red box for the next entry', () => {
+    let page: ComponentFixture<RentVsPurchaseComponent>;
+
+    // A fresh page, with every box still at its starting value.
+    beforeEach(async () => {
+      page = TestBed.createComponent(RentVsPurchaseComponent);
+      page.detectChanges();
+      await page.whenStable();
+    });
+
     const redBoxes = () =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.is-next')).map(box => box.id);
+      Array.from((page.nativeElement as HTMLElement).querySelectorAll('.is-next')).map(box => box.id);
 
     function box(id: string): HTMLInputElement {
-      return (fixture.nativeElement as HTMLElement).querySelector(`#${id}`)!;
+      return (page.nativeElement as HTMLElement).querySelector(`#${id}`)!;
     }
 
     function type(id: string, text: string): void {
       box(id).value = text;
       box(id).dispatchEvent(new Event('input'));
-      fixture.detectChanges();
+      page.detectChanges();
     }
 
-    function focus(id: string): void {
-      box(id).dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-      fixture.detectChanges();
+    function send(id: string, event: 'focusin' | 'focusout'): void {
+      box(id).dispatchEvent(new FocusEvent(event, { bubbles: true }));
+      page.detectChanges();
     }
 
-    function pick(tab: 'rentTab' | 'priceTab'): void {
+    async function pick(tab: 'rentTab' | 'priceTab'): Promise<void> {
       box(tab).click();
-      fixture.detectChanges();
+      page.detectChanges();
+      await page.whenStable(); // the new boxes' ngModels connect a moment later
     }
 
-    it('moves from Rent to Utilities to Other, then goes away', () => {
-      expect(redBoxes()).toEqual(['rentBase']);
-      type('rentBase', '3000');
-      expect(redBoxes()).toEqual(['rentUtilities']);
-      type('rentUtilities', '0');
-      expect(redBoxes()).toEqual(['rentOther']);
-      type('rentOther', '50');
+    // Loan & property, from the interest rate to the last box.
+    function expectRedThroughLoanAndProperty(): void {
+      expect(redBoxes()).toEqual(['rate']);
+      type('rate', '6');
+      expect(redBoxes()).toEqual(['taxBracket']);
+      (page.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#taxBracket')!.selectedIndex = 6;
+      box('taxBracket').dispatchEvent(new Event('change'));
+      page.detectChanges();
+      expect(redBoxes()).toEqual(['realEstateTaxPct', 'realEstateTaxDollar']);
+      type('realEstateTaxDollar', '5000');
+      expect(redBoxes()).toEqual(['homeOwnerInsPct', 'homeOwnerInsDollar']);
+      type('homeOwnerInsPct', '0.25');
+      const rest = ['maintenance', 'hoaDues', 'ownerUtilities', 'ownerOther', 'homeGrowthRate', 'pledgeReturn', 'pledgeGrowthReturn'];
+      for (const id of rest) {
+        expect(redBoxes()).toEqual([id]);
+        type(id, '0');
+      }
       expect(redBoxes()).toEqual([]);
+    }
+
+    it('goes through every box on the rent tab, then goes away', () => {
+      for (const id of ['rentBase', 'rentUtilities', 'rentOther']) {
+        expect(redBoxes()).toEqual([id]);
+        type(id, id === 'rentBase' ? '3000' : '0');
+      }
+      expectRedThroughLoanAndProperty();
+    });
+
+    it('goes through every box on the price tab, then goes away', async () => {
+      await pick('priceTab');
+      expect(redBoxes()).toEqual(['homePrice']);
+      type('homePrice', '500000');
+      expectRedThroughLoanAndProperty();
     });
 
     it('comes back when a box is emptied', () => {
@@ -1524,31 +1559,50 @@ describe('RentVsPurchaseComponent', () => {
       expect(redBoxes()).toEqual(['rentBase']);
     });
 
-    it('is on the purchase price on the price tab until one is typed', async () => {
-      pick('priceTab');
-      await fixture.whenStable(); // the new box's ngModel connects a moment later
-      expect(redBoxes()).toEqual(['homePrice']);
-      type('homePrice', '500000');
-      expect(redBoxes()).toEqual([]);
-    });
-
-    it('skips a blank optional box when a later one is focused', () => {
+    it('skips blank optional boxes when a later one is focused', () => {
       type('rentBase', '3000');
-      focus('rentUtilities');
+      send('rentUtilities', 'focusin');
       expect(redBoxes()).toEqual(['rentUtilities']);
-      focus('rentOther');
+      send('rentOther', 'focusin');
       expect(redBoxes()).toEqual(['rentOther']);
-      focus('rate');
+      type('rate', '6');
+      send('homeOwnerInsDollar', 'focusin');
+      expect(redBoxes()).toEqual(['homeOwnerInsPct', 'homeOwnerInsDollar']);
+    });
+
+    it('moves on once the tax bracket is opened, even if it stays on 0%', () => {
+      type('rentBase', '3000');
+      type('rate', '6');
+      send('taxBracket', 'focusin');
+      expect(redBoxes()).toEqual(['realEstateTaxPct', 'realEstateTaxDollar']);
+    });
+
+    it('goes away when the last box is left blank', () => {
+      type('rentBase', '3000');
+      type('rate', '6');
+      send('pledgeGrowthReturn', 'focusin');
+      expect(redBoxes()).toEqual(['pledgeGrowthReturn']);
+      send('pledgeGrowthReturn', 'focusout');
       expect(redBoxes()).toEqual([]);
     });
 
-    it('never skips Rent, and picking a tab again brings skipped boxes back', () => {
-      focus('rate');
+    it('never skips the boxes the results need', () => {
+      send('pledgeGrowthReturn', 'focusin');
       expect(redBoxes()).toEqual(['rentBase']);
       type('rentBase', '3000');
-      expect(redBoxes()).toEqual([]);
-      pick('rentTab');
-      expect(redBoxes()).toEqual(['rentUtilities']);
+      expect(redBoxes()).toEqual(['rate']);
+      type('rate', '6');
+      expect(redBoxes()).toEqual(['pledgeGrowthReturn']);
+    });
+
+    it('keeps skipped boxes skipped after switching tabs', async () => {
+      type('rentBase', '3000');
+      type('rate', '6');
+      send('hoaDues', 'focusin');
+      await pick('priceTab');
+      expect(redBoxes()).toEqual(['homePrice']);
+      type('homePrice', '500000');
+      expect(redBoxes()).toEqual(['hoaDues']);
     });
   });
 

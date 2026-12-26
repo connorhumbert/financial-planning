@@ -309,7 +309,7 @@ p {
   box-shadow: var(--focus-ring);
 }
 
-/* The Step 1 box to fill in next: a red prompt, not an error */
+/* The box to fill in next: a red prompt, not an error */
 .input.is-next {
   background-color: var(--color-next-soft);
   border-color: var(--color-next);
