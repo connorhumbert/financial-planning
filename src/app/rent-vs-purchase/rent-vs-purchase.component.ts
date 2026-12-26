@@ -96,6 +96,15 @@ const DOWN_PAYMENT_SHARE = 0.20;
 //   'price' — enter a purchase price, get the monthly cost to own
 export type CalculatorMode = 'rent' | 'price';
 
+// The Step 1 boxes, in the order they're filled in; ids match the inputs' ids.
+type StepOneBox = 'homePrice' | 'rentBase' | 'rentUtilities' | 'rentOther';
+const STEP_ONE_BOXES: Record<CalculatorMode, StepOneBox[]> = {
+  rent: ['rentBase', 'rentUtilities', 'rentOther'],
+  price: ['homePrice'],
+};
+// Boxes a user may leave blank; moving on to a later box skips them.
+const OPTIONAL_BOXES: StepOneBox[] = ['rentUtilities', 'rentOther'];
+
 @Component({
   selector: 'app-rent-vs-purchase',
   standalone: true,
@@ -225,6 +234,9 @@ export class RentVsPurchaseComponent {
     note: 'Enter a yearly total: for a monthly cost, multiply by 12. Skip anything you counted under Maintenance.',
     narrowAlign: 'start',
   };
+  // Optional Step 1 boxes the user left blank and moved past.
+  private readonly skippedBoxes = new Set<StepOneBox>();
+
   openTip: InfoTip['id'] | null = null;
   dismissedTip: InfoTip['id'] | null = null;
 
@@ -250,7 +262,27 @@ export class RentVsPurchaseComponent {
   // Switch calculators. Step 2 (loan & property) is shared, so only Step 1 changes.
   setMode(mode: CalculatorMode): void {
     this.mode = mode;
+    this.skippedBoxes.clear();
     this.recalculate();
+  }
+
+  // The Step 1 box to fill in next, shown in red: the first empty one that wasn't
+  // skipped, or null when there's none left. A typed 0 counts as filled in.
+  get nextBox(): StepOneBox | null {
+    return STEP_ONE_BOXES[this.mode].find(box => this[box] == null && !this.skippedBoxes.has(box)) ?? null;
+  }
+
+  // Moving to a later box, in Step 1 or Step 2, skips the optional ones before it.
+  @HostListener('focusin', ['$event'])
+  onFocusIn(event: FocusEvent): void {
+    const target = event.target as HTMLElement;
+    if (!target.matches('input, select')) return;
+    const boxes = STEP_ONE_BOXES[this.mode];
+    const index = boxes.findIndex(box => box === target.id);
+    const passed = index === -1 ? boxes : boxes.slice(0, index);
+    for (const box of passed) {
+      if (OPTIONAL_BOXES.includes(box)) this.skippedBoxes.add(box);
+    }
   }
 
   // Recalculate the results for whichever calculator is showing.

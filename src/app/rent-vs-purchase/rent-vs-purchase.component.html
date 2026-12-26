@@ -36,7 +36,7 @@
           <div class="input-group">
             <span class="input-affix prefix">$</span>
             <input id="homePrice" name="homePrice" type="text" inputmode="decimal" appMoneyInput
-              class="input has-prefix" placeholder="0"
+              class="input has-prefix" placeholder="0" [class.is-next]="nextBox === 'homePrice'"
               [(ngModel)]="homePrice" (ngModelChange)="recalculate()" />
           </div>
           <small class="field-hint">Used for both financing options.</small>
@@ -60,7 +60,7 @@
           <div class="input-group">
             <span class="input-affix prefix">$</span>
             <input id="rentBase" name="rentBase" type="text" inputmode="decimal" appMoneyInput
-              class="input has-prefix" placeholder="0"
+              class="input has-prefix" placeholder="0" [class.is-next]="nextBox === 'rentBase'"
               [(ngModel)]="rentBase" (ngModelChange)="onRentCostChange()" />
           </div>
         </div>
@@ -73,7 +73,7 @@
           <div class="input-group">
             <span class="input-affix prefix">$</span>
             <input id="rentUtilities" name="rentUtilities" type="text" inputmode="decimal" appMoneyInput
-              class="input has-prefix" placeholder="0"
+              class="input has-prefix" placeholder="0" [class.is-next]="nextBox === 'rentUtilities'"
               [(ngModel)]="rentUtilities" (ngModelChange)="onRentCostChange()" />
           </div>
         </div>
@@ -86,7 +86,7 @@
           <div class="input-group">
             <span class="input-affix prefix">$</span>
             <input id="rentOther" name="rentOther" type="text" inputmode="decimal" appMoneyInput
-              class="input has-prefix" placeholder="0"
+              class="input has-prefix" placeholder="0" [class.is-next]="nextBox === 'rentOther'"
               [(ngModel)]="rentOther" (ngModelChange)="onRentCostChange()" />
           </div>
         </div>

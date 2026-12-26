@@ -17,6 +17,8 @@
   --color-success: #15803d;
   --color-success-soft: #f0fdf4;
   --color-danger: #b91c1c;
+  --color-next: #dc2626;
+  --color-next-soft: #fee2e2;
   --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
 
   /* Shape */
@@ -305,6 +307,21 @@ p {
   outline: none;
   border-color: var(--color-accent);
   box-shadow: var(--focus-ring);
+}
+
+/* The Step 1 box to fill in next: a red prompt, not an error */
+.input.is-next {
+  background-color: var(--color-next-soft);
+  border-color: var(--color-next);
+  box-shadow: inset 0 0 0 1px var(--color-next);
+}
+
+.input.is-next::placeholder {
+  color: var(--color-danger);
+}
+
+.input.is-next:focus {
+  box-shadow: inset 0 0 0 1px var(--color-next), 0 0 0 3px rgba(220, 38, 38, 0.18);
 }
 
 /* Hide number spinners; they crowd the $ / % symbols */

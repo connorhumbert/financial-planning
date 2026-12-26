@@ -1484,6 +1484,74 @@ describe('RentVsPurchaseComponent', () => {
     });
   });
 
+  describe('red box for the next Step 1 entry', () => {
+    const redBoxes = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.is-next')).map(box => box.id);
+
+    function box(id: string): HTMLInputElement {
+      return (fixture.nativeElement as HTMLElement).querySelector(`#${id}`)!;
+    }
+
+    function type(id: string, text: string): void {
+      box(id).value = text;
+      box(id).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function focus(id: string): void {
+      box(id).dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    function pick(tab: 'rentTab' | 'priceTab'): void {
+      box(tab).click();
+      fixture.detectChanges();
+    }
+
+    it('moves from Rent to Utilities to Other, then goes away', () => {
+      expect(redBoxes()).toEqual(['rentBase']);
+      type('rentBase', '3000');
+      expect(redBoxes()).toEqual(['rentUtilities']);
+      type('rentUtilities', '0');
+      expect(redBoxes()).toEqual(['rentOther']);
+      type('rentOther', '50');
+      expect(redBoxes()).toEqual([]);
+    });
+
+    it('comes back when a box is emptied', () => {
+      type('rentBase', '3000');
+      type('rentBase', '');
+      expect(redBoxes()).toEqual(['rentBase']);
+    });
+
+    it('is on the purchase price on the price tab until one is typed', async () => {
+      pick('priceTab');
+      await fixture.whenStable(); // the new box's ngModel connects a moment later
+      expect(redBoxes()).toEqual(['homePrice']);
+      type('homePrice', '500000');
+      expect(redBoxes()).toEqual([]);
+    });
+
+    it('skips a blank optional box when a later one is focused', () => {
+      type('rentBase', '3000');
+      focus('rentUtilities');
+      expect(redBoxes()).toEqual(['rentUtilities']);
+      focus('rentOther');
+      expect(redBoxes()).toEqual(['rentOther']);
+      focus('rate');
+      expect(redBoxes()).toEqual([]);
+    });
+
+    it('never skips Rent, and picking a tab again brings skipped boxes back', () => {
+      focus('rate');
+      expect(redBoxes()).toEqual(['rentBase']);
+      type('rentBase', '3000');
+      expect(redBoxes()).toEqual([]);
+      pick('rentTab');
+      expect(redBoxes()).toEqual(['rentUtilities']);
+    });
+  });
+
   describe('very high rent (no $10M ceiling on the 80% price)', () => {
     const money = (v: number) => component.formatSignedCurrency(v);
 
