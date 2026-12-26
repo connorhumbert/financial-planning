@@ -284,6 +284,11 @@ export class RentVsPurchaseComponent {
     return value != null;
   }
 
+  // A box holding a number above zero is green, so the user sees their entry took.
+  isAboveZero(value: number | null): boolean {
+    return value != null && value > 0;
+  }
+
   private promptBoxOf(event: FocusEvent): PromptBox | undefined {
     const name = (event.target as HTMLElement).id.replace(/(Pct|Dollar)$/, '');
     return PROMPT_BOXES[this.mode].find(box => box === name);

@@ -16,6 +16,7 @@
   --color-accent-soft: #eff6ff;
   --color-success: #15803d;
   --color-success-soft: #f0fdf4;
+  --color-filled-soft: #dcfce7;
   --color-danger: #b91c1c;
   --color-next: #dc2626;
   --color-next-soft: #fee2e2;
@@ -322,6 +323,16 @@ p {
 
 .input.is-next:focus {
   box-shadow: inset 0 0 0 1px var(--color-next), 0 0 0 3px rgba(220, 38, 38, 0.18);
+}
+
+/* A box holding a number above zero */
+.input.is-filled {
+  background-color: var(--color-filled-soft);
+  border-color: var(--color-success);
+}
+
+.input.is-filled:focus {
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.18);
 }
 
 /* Hide number spinners; they crowd the $ / % symbols */

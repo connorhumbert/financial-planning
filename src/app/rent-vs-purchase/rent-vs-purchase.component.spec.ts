@@ -1553,6 +1553,61 @@ describe('RentVsPurchaseComponent', () => {
       expectRedThroughLoanAndProperty();
     });
 
+    describe('green once filled in', () => {
+      const greenBoxes = () =>
+        Array.from((page.nativeElement as HTMLElement).querySelectorAll('.is-filled')).map(box => box.id);
+
+      it('starts with no green boxes, and turns each one green above zero', () => {
+        expect(greenBoxes()).toEqual([]);
+        const ids = [
+          'rentBase', 'rentUtilities', 'rentOther', 'rate', 'realEstateTaxPct', 'homeOwnerInsDollar', 'maintenance',
+          'hoaDues', 'ownerUtilities', 'ownerOther', 'homeGrowthRate', 'pledgeReturn', 'pledgeGrowthReturn',
+        ];
+        ids.forEach((id, i) => {
+          type(id, '2');
+          expect(greenBoxes()).toEqual(ids.slice(0, i + 1));
+        });
+      });
+
+      it('turns the purchase price and tax bracket green', async () => {
+        await pick('priceTab');
+        type('homePrice', '500000');
+        (page.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#taxBracket')!.selectedIndex = 6;
+        box('taxBracket').dispatchEvent(new Event('change'));
+        page.detectChanges();
+        expect(greenBoxes()).toEqual(['homePrice', 'taxBracket']);
+      });
+
+      it('goes back when a box is set to 0, cleared or negative', () => {
+        type('rentBase', '3000');
+        type('rentBase', '0');
+        expect(greenBoxes()).toEqual([]);
+        type('rentBase', '3000');
+        type('rentBase', '');
+        expect(greenBoxes()).toEqual([]);
+        type('homeGrowthRate', '-2');
+        expect(greenBoxes()).toEqual([]);
+      });
+
+      it('is only on the % or $ box that holds the number', async () => {
+        type('realEstateTaxPct', '1');
+        expect(greenBoxes()).toEqual(['realEstateTaxPct']);
+        type('realEstateTaxDollar', '5000');
+        await page.whenStable();
+        expect(greenBoxes()).toEqual(['realEstateTaxDollar']);
+      });
+
+      it('waits while an error message is showing', () => {
+        type('rentBase', '3000');
+        type('rate', '0.5');
+        expect(greenBoxes()).toEqual(['rentBase']);
+        type('rate', '6');
+        type('pledgeReturn', '90');
+        expect(page.componentInstance.pledgeReturnTooHigh).toBeTrue();
+        expect(greenBoxes()).toEqual(['rentBase', 'rate']);
+      });
+    });
+
     it('comes back when a box is emptied', () => {
       type('rentBase', '3000');
       type('rentBase', '');
