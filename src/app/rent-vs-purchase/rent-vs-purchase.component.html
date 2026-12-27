@@ -363,7 +363,7 @@
 
           @if (!pledgeReturnTooHigh) {
             <details class="stat-details">
-              <summary>See loan amount, tax savings and more</summary>
+              <summary><span>See loan amount, tax savings and more <span class="tap-hint">(tap here)</span></span></summary>
               <dl class="stat-list">
                 <div class="stat-row">
                   <dt>Loan amount (100%)</dt>
@@ -400,7 +400,7 @@
             </details>
 
             <details class="breakdown">
-              <summary>How this is calculated</summary>
+              <summary><span>How this is calculated <span class="tap-hint">(tap here)</span></span></summary>
               <table class="breakdown-table">
                 <tbody>
                   @for (line of interestOnlyBreakdown; track line.label) {
@@ -456,7 +456,7 @@
           }
 
           <details class="stat-details">
-            <summary>See loan amount, tax savings and more</summary>
+            <summary><span>See loan amount, tax savings and more <span class="tap-hint">(tap here)</span></span></summary>
             <dl class="stat-list">
               <div class="stat-row">
                 <dt>Loan amount (80%)</dt>
@@ -493,7 +493,7 @@
           </details>
 
           <details class="breakdown">
-            <summary>How this is calculated</summary>
+            <summary><span>How this is calculated <span class="tap-hint">(tap here)</span></span></summary>
             <table class="breakdown-table">
               <tbody>
                 @for (line of amortizedBreakdown; track line.label) {
@@ -866,7 +866,7 @@
        invests as the 80% side's shrink -->
   <ng-template #taxSavingsTable>
     <details class="breakdown">
-      <summary>Extra invested tax savings by year</summary>
+      <summary><span>Extra invested tax savings by year <span class="tap-hint">(tap here)</span></span></summary>
       <div class="table-scroll">
         <table class="breakdown-table look-ahead-table compact-table" id="taxSavingsTable">
           <thead>
@@ -911,7 +911,7 @@
        cheaper); each row adds up: last year + added + growth. -->
   <ng-template #eachYearTable>
     <details class="breakdown">
-      <summary>Pledged investments by year</summary>
+      <summary><span>Pledged investments by year <span class="tap-hint">(tap here)</span></span></summary>
       <div class="table-scroll">
         <table class="breakdown-table look-ahead-table" id="eachYearTable" [class.compact-table]="mode === 'price'">
           <thead>
@@ -944,7 +944,7 @@
   <!-- 80% Net worth card: the loan paid down by year -->
   <ng-template #scheduleTable>
     <details class="breakdown">
-      <summary>Amortization schedule</summary>
+      <summary><span>Amortization schedule <span class="tap-hint">(tap here)</span></span></summary>
       <div class="table-scroll">
         <table class="breakdown-table look-ahead-table schedule-table">
           <thead>

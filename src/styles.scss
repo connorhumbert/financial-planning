@@ -510,6 +510,13 @@ details:is(.breakdown, .stat-details) { border-color: var(--color-opener-border)
   transform: rotate(-135deg) translateY(-2px);
 }
 
+.tap-hint {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+details[open] > summary .tap-hint { display: none; }
+
 :is(.breakdown, .stat-details) summary:hover {
   background: var(--color-opener-hover);
 }

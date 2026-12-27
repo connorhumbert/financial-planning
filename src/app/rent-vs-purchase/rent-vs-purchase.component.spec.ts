@@ -1497,7 +1497,7 @@ describe('RentVsPurchaseComponent', () => {
         expect(text('#amortMonthlyCost')).toBe(component.formatSignedCurrency(component.amortMonthlyCost));
         expect(text('#purchasePrice')).toBeUndefined();
         expect(text('.results-heading')).toBe('Your monthly cost to own');
-        expect(text('.breakdown summary')).toBe('How this is calculated');
+        expect(text('.breakdown summary')).toBe('How this is calculated (tap here)');
         expect(el.querySelectorAll('.match-badge').length).toBe(0);
       });
 
@@ -2612,7 +2612,7 @@ describe('RentVsPurchaseComponent', () => {
       const totals = Array.from(table.querySelectorAll('#taxSavingsTotal td'), td => td.textContent?.trim());
 
       expect(table.closest('.net-worth')?.querySelector('#netWorth100')).not.toBeNull();
-      expect(table.closest('details')?.querySelector('summary')?.textContent?.trim()).toBe('Extra invested tax savings by year');
+      expect(table.closest('details')?.querySelector('summary')?.textContent?.trim()).toBe('Extra invested tax savings by year (tap here)');
       expect(table.querySelectorAll('tbody tr:not(.total-row)').length).toBe(30);
       expect(totals.slice(1, 3)).toEqual([
         component.formatWholeDollars(component.taxSavingsTotals.interestOnly),
@@ -2751,7 +2751,7 @@ describe('RentVsPurchaseComponent', () => {
         const table = io.querySelector('.look-ahead-table')!;
         const bodyRows = table.querySelectorAll('tbody tr');
 
-        expect(io.querySelector('details > summary')?.textContent?.trim()).toBe('Pledged investments by year');
+        expect(io.querySelector('details > summary')?.textContent?.trim()).toBe('Pledged investments by year (tap here)');
         expect(Array.from(table.querySelectorAll('th'), th => th.textContent?.trim()))
           .toEqual(['Year', 'Pledged investments', `Added (${component.formatNumberWithCommas(component.monthlyPledgeAddition)}/mo)`, 'Growth']);
         expect(bodyRows.length).toBe(31);
@@ -2769,7 +2769,7 @@ describe('RentVsPurchaseComponent', () => {
         const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
         const bodyRows = amort.querySelectorAll('.schedule-table tbody tr:not(.total-row)');
 
-        expect(amort.querySelector('details > summary')?.textContent?.trim()).toBe('Amortization schedule');
+        expect(amort.querySelector('details > summary')?.textContent?.trim()).toBe('Amortization schedule (tap here)');
         expect(Array.from(amort.querySelectorAll('.schedule-table th'), th => th.textContent?.trim()))
           .toEqual(['Year', 'Interest', 'Principal', 'Loan balance', 'Equity']);
         expect(bodyRows.length).toBe(31);
@@ -3051,7 +3051,7 @@ describe('RentVsPurchaseComponent', () => {
       expect(lists.length).toBe(2);
       lists.forEach(list => {
         expect(list.open).toBeFalse();
-        expect(list.querySelector('summary')!.textContent!.trim()).toBe('See loan amount, tax savings and more');
+        expect(list.querySelector('summary')!.textContent!.trim()).toBe('See loan amount, tax savings and more (tap here)');
         expect(list.querySelectorAll('dt').length).toBe(6);
       });
     });
