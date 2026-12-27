@@ -702,7 +702,7 @@
         @if (showLookAhead) {
           <ng-container *ngTemplateOutlet="netWorthCard; context: {
             id: 'netWorth100', financing: '100%', price: purchasePrice,
-            homeValue: ioHomeValue, lines: ioNetWorthLines, total: ioNetWorth, table: eachYearTable }" />
+            homeValue: ioHomeValue, lines: ioNetWorthLines, total: ioNetWorth, table: eachYearTable, taxTable: taxBracket > 0 ? taxSavingsTable : null }" />
         } @else if (pledgeReturnTooHigh) {
           <!-- Keeps the left slot, so the 80% card stays under the 80% column -->
           <section class="card future-card net-worth" id="netWorthUnavailable" aria-labelledby="netWorthUnavailableHeading">
@@ -746,7 +746,7 @@
        their year-by-year table (Pledged investments by year for 100%, Amortization
        schedule for 80%) -->
   <ng-template #netWorthCard let-id="id" let-financing="financing" let-price="price"
-    let-homeValue="homeValue" let-lines="lines" let-total="total" let-table="table">
+    let-homeValue="homeValue" let-lines="lines" let-total="total" let-table="table" let-taxTable="taxTable">
     <section class="card future-card net-worth" [attr.aria-labelledby]="id + 'Heading'">
       <div class="card-header">
         <div>
@@ -793,8 +793,59 @@
         </table>
       </div>
 
-      <ng-container *ngTemplateOutlet="table" />
+      <div>
+        <ng-container *ngTemplateOutlet="table" />
+        <ng-container *ngTemplateOutlet="taxTable" />
+      </div>
     </section>
+  </ng-template>
+
+  <!-- 100% Net worth card: each side's tax savings by year, and what the 100% buyer
+       invests as the 80% side's shrink -->
+  <ng-template #taxSavingsTable>
+    <details class="breakdown">
+      <summary>Tax savings by year</summary>
+      <div class="table-scroll">
+        <table class="breakdown-table look-ahead-table compact-table" id="taxSavingsTable">
+          <thead>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col">100% tax savings</th>
+              <th scope="col">80% tax savings</th>
+              <th scope="col">Extra invested</th>
+              <th scope="col">Extra with growth</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of taxSavingsRows; track row.year) {
+              <tr [class.is-highlight]="row.year === loanTermYears">
+                <td>{{ row.year }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.interestOnly) }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.amortizing) }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.extraInvested) }}</td>
+                <td class="line-amount">{{ formatWholeDollars(row.extraInvestments) }}</td>
+              </tr>
+            }
+            <tr class="total-row" id="taxSavingsTotal">
+              <td>Total</td>
+              <td class="line-amount">{{ formatWholeDollars(taxSavingsTotals.interestOnly) }}</td>
+              <td class="line-amount">{{ formatWholeDollars(taxSavingsTotals.amortizing) }}</td>
+              <td class="line-amount">{{ formatWholeDollars(taxSavingsTotals.extraInvested) }}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">
+        "Extra invested" is how much more the 80% side pays than in its first month because its tax
+        break shrank.
+        @if (mode === 'price') {
+          The 100% side invests that amount, after allowing for the first-year difference in monthly cost.
+        } @else {
+          The 100% side invests that amount, so both sides spend the same.
+        }
+      </p>
+    </details>
   </ng-template>
 
   <!-- 100% Net worth card: pledged investments by year. On the price tab, the

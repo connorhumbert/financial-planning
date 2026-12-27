@@ -859,6 +859,13 @@ select.input {
 /* Headings may wrap ("Pledged / investments"), so 4 columns fit a phone */
 .compact-table th { white-space: normal; }
 
+/* Explains a table's columns, below it */
+.table-note {
+  margin: 8px 16px 14px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
 /* Second line of a column heading, e.g. the "($130.00/mo)" under "Added" */
 .th-sub {
   display: block;

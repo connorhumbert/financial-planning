@@ -80,6 +80,15 @@ export interface EquityBar {
   principalHeight: number;
 }
 
+// One year of mortgage interest tax savings, both scenarios (display only).
+export interface TaxSavingsRow {
+  year: number;             // 1 to LOAN_TERM_YEARS
+  interestOnly: number;     // 100%: the same every year, since the loan is never paid down
+  amortizing: number;       // 80%: shrinks with the loan balance
+  extraInvested: number;    // put into the 100% buyer's investments during this year
+  extraInvestments: number; // those additions plus their growth, at year end
+}
+
 // One line of a "Net worth" table (display only), in whole dollars.
 export interface NetWorthLine {
   label: string;
@@ -176,6 +185,10 @@ export class RentVsPurchaseComponent {
   equityTop = 0;
   totalInterest = 0;                        // interest paid over the whole loan
   hoveredEquityYear: number | null = null;
+
+  // Tax savings year by year, and what the 100% buyer invests as the 80% side's
+  // tax break shrinks (display only; the prices and monthly costs are first-year).
+  taxSavingsRows: TaxSavingsRow[] = []; // years 1 to LOAN_TERM_YEARS
 
   // "Net worth" in LOAN_TERM_YEARS years, per scenario (display only). Each line is
   // whole dollars and the total is their sum, so the table adds up on screen.
@@ -554,6 +567,7 @@ export class RentVsPurchaseComponent {
     this.monthlyPledgeAddition = this.monthlySavingsInvested();
     this.buildLookAhead();
     this.buildAmortization(rate);
+    this.buildTaxSavings(rate, bracket);
     this.buildNetWorth();
   }
 
@@ -626,16 +640,22 @@ export class RentVsPurchaseComponent {
     });
   }
 
-  // "30 years from now": the 100% buyer's pledged investments (20% of the price,
-  // compounding monthly at the growth return ÷ 12), years 0 to the loan term. Display only.
   // 80% monthly cost − 100% monthly cost, each rounded to the cent as shown, when
   // 100% is cheaper on the price tab; otherwise $0.
   private monthlySavingsInvested(): number {
-    if (this.mode !== 'price') return 0;
-    const cents = (v: number) => Math.round(v * 100);
-    return Math.max(cents(this.amortMonthlyCost) - cents(this.ioMonthlyCost), 0) / 100;
+    return Math.max(this.monthlyCostGap(), 0);
   }
 
+  // 80% monthly cost − 100% monthly cost in the first year, to the cent; negative
+  // when 100% costs more. $0 on the rent tab, where both costs equal the rent.
+  private monthlyCostGap(): number {
+    if (this.mode !== 'price') return 0;
+    const cents = (v: number) => Math.round(v * 100);
+    return (cents(this.amortMonthlyCost) - cents(this.ioMonthlyCost)) / 100;
+  }
+
+  // "30 years from now": the 100% buyer's pledged investments (20% of the price,
+  // compounding monthly at the growth return ÷ 12), years 0 to the loan term. Display only.
   private buildLookAhead(): void {
     const growth = (Number(this.pledgeGrowthReturn) || 0) / 100;
     const startInvestments = this.purchasePriceExact * PLEDGE_INVESTED_SHARE;
@@ -755,17 +775,70 @@ export class RentVsPurchaseComponent {
       : [];
   }
 
+  // Tax savings year by year. The 100% loan is never paid down, so its tax savings
+  // stay the same. The 80% loan's shrink with its balance, so that side costs more
+  // each month than it did at the start. To keep both buyers' spending equal, the
+  // 100% buyer invests that extra amount at the end of each month, at the "Left
+  // invested to grow" return ÷ 12.
+  //
+  // On the price tab the first-year cost gap is already invested (monthlyPledgeAddition),
+  // so only the amount beyond it counts here. If 100% starts out costing more, nothing
+  // is invested until the 80% side's lost tax savings outgrow that gap.
+  private buildTaxSavings(rate: number, bracket: number): void {
+    const monthlyRate = rate / 12;
+    const monthlyGrowth = (Number(this.pledgeGrowthReturn) || 0) / 100 / 12;
+    const monthlySavings = (balance: number) =>
+      Math.min(Math.max(balance, 0), MAX_DEDUCTIBLE_MORTGAGE) * monthlyRate * bracket;
+    const interestOnly = monthlySavings(this.purchasePriceExact) * 12;
+    const gap = this.monthlyCostGap();
+
+    let balance = this.downPaymentPurchasePriceExact * (1 - DOWN_PAYMENT_SHARE);
+    const savingsAtStart = monthlySavings(balance);
+    let extraInvestments = 0;
+    const rows: TaxSavingsRow[] = [];
+    for (let year = 1; year <= LOAN_TERM_YEARS; year++) {
+      let amortizing = 0;
+      let extraInvested = 0;
+      for (let month = 0; month < 12; month++) {
+        const savings = monthlySavings(balance);
+        const extra = Math.max(gap + savingsAtStart - savings, 0) - this.monthlyPledgeAddition;
+        amortizing += savings;
+        extraInvested += extra;
+        extraInvestments = extraInvestments * (1 + monthlyGrowth) + extra;
+        balance -= this.monthlyPrincipalAndInterest - balance * monthlyRate;
+      }
+      rows.push({ year, interestOnly, amortizing, extraInvested, extraInvestments });
+    }
+    this.taxSavingsRows = rows;
+  }
+
+  // Tax savings and extra investments added up over the whole loan.
+  get taxSavingsTotals(): { interestOnly: number; amortizing: number; extraInvested: number } {
+    return this.taxSavingsRows.reduce(
+      (sum, row) => ({
+        interestOnly: sum.interestOnly + row.interestOnly,
+        amortizing: sum.amortizing + row.amortizing,
+        extraInvested: sum.extraInvested + row.extraInvested,
+      }),
+      { interestOnly: 0, amortizing: 0, extraInvested: 0 },
+    );
+  }
+
   // "Net worth" in LOAN_TERM_YEARS years. Display only: never changes a price or cost.
-  //   100%: home value + pledged investments − the loan (interest-only, never paid down)
+  //   100%: home value + pledged investments + extra tax savings invested − the loan (interest-only, never paid down)
   //   80%:  home value − the loan balance left (paid off by then, so $0)
   // Home value = price × (1 + home value growth)^years.
   // Both cards list the same lines in the same order, so they compare line by line:
-  // the 80% side shows $0 for pledged investments.
+  // the 80% side shows $0 for pledged investments and extra tax savings. The extra tax
+  // savings line only shows with a tax bracket above 0%.
   private buildNetWorth(): void {
     const growth = (Number(this.homeGrowthRate) || 0) / 100;
     const grow = (price: number) => price * Math.pow(1 + growth, LOAN_TERM_YEARS);
     const homeDetail = this.hasHomeGrowth ? `${this.formatRate(this.homeGrowthRate)} a year` : 'purchase price, no growth';
     const total = (lines: NetWorthLine[]) => lines.reduce((sum, line) => sum + line.amount, 0);
+
+    const extraTaxLine = (detail: string, amount: number): NetWorthLine[] =>
+      this.taxBracket > 0 ? [{ label: 'Extra tax savings invested', detail, amount: Math.round(amount) }] : [];
 
     const P = this.purchasePriceExact;
     this.ioHomeValue = grow(P);
@@ -778,6 +851,9 @@ export class RentVsPurchaseComponent {
             ? ` + ${this.formatNumberWithCommas(this.monthlyPledgeAddition)}/mo added` : ''),
         amount: Math.round(this.lookAheadEnd?.investments ?? 0),
       },
+      ...extraTaxLine(
+        `matches what the 80% side loses as its tax break shrinks, at ${this.formatRate(this.pledgeGrowthReturn)} a year`,
+        this.taxSavingsRows.at(-1)?.extraInvestments ?? 0),
       { label: 'Loan balance', detail: `assumes interest-only payments for all ${LOAN_TERM_YEARS} years`, amount: -Math.round(P) },
     ];
     this.ioNetWorth = total(this.ioNetWorthLines);
@@ -787,6 +863,7 @@ export class RentVsPurchaseComponent {
     this.amortNetWorthLines = [
       { label: 'Home value', detail: homeDetail, amount: Math.round(this.amortHomeValue) },
       { label: 'Pledged investments', detail: 'none: the 20% went to the down payment', amount: 0 },
+      ...extraTaxLine('none: its tax break shrinks each year', 0),
       {
         label: 'Loan balance',
         detail: `paid off in year ${LOAN_TERM_YEARS}`,

@@ -58,11 +58,13 @@ Last, `setScenarioStats()` calls `buildLookAhead()`, which builds the display-on
 
 Then it calls `buildAmortization()`, which builds the 80% side's "30 years from now" card (display only, flagged off). It pays the 80% loan month by month (interest = balance × rate ÷ 12, the rest of the P&I payment goes to principal) and adds each 12 months into a row in `amortizationRows`, covering years 0–30. Equity = down payment + principal paid. It doesn't count any change in the home's value. The card shows a stacked equity chart for years 0–30 and the 30-year totals (`totalInterest`). Its "Amortization schedule" table of all 30 years is now in the 80% Net worth card. Year 1 for $800k at 6% matches calculator.net to the cent.
 
+**Tax savings year by year.** Then it calls `buildTaxSavings()` (display only), which fills `taxSavingsRows` for years 1–30. The 100% side's tax savings never change, because its loan is never paid down. The 80% side's shrink with the balance (each month: min(balance, $750k) × rate ÷ 12 × bracket), so that side costs more each month than at the start. To keep both buyers' spending equal, the 100% buyer invests that extra amount at the end of each month at "Left invested to grow" ÷ 12; the 80% net worth isn't reduced. On the price tab only the amount beyond `monthlyPledgeAddition` counts, so nothing is counted twice; if 100% starts out costing more, nothing is invested until the lost tax savings outgrow that gap (`monthlyCostGap()`). Prices, monthly costs and the "Tax savings per year" rows still use the first-year number. The result is the "Extra tax savings invested" line in Net worth and the "Tax savings by year" table in the 100% card; both are hidden at a 0% bracket.
+
 Then it calls `buildNetWorth()`, which builds the "Net worth" cards (display only). Home value in 30 years = price × (1 + `homeGrowthRate`)³⁰, where `homeGrowthRate` is the "Home value growth" input in Loan & property (default empty).
-- **100% net worth** = home value + pledged investments in year 30 − the original loan (interest-only, so the full price).
+- **100% net worth** = home value + pledged investments in year 30 + extra tax savings invested − the original loan (interest-only, so the full price).
 - **80% net worth** = home value − loan balance left (the loan is paid off by year 30, so $0).
 
-Both cards list the same three lines in the same order (Home value, Pledged investments, Loan balance); the 80% card shows $0 for Pledged investments. The user asked for this, so a line added to one card goes on both.
+Both cards list the same lines in the same order (Home value, Pledged investments, Extra tax savings invested, Loan balance); the 80% card shows $0 for the middle two. The user asked for this, so a line added to one card goes on both.
 
 Each line is rounded to whole dollars, and the total is the sum of the rounded lines.
 
@@ -82,7 +84,7 @@ The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or
   - `rateBelowMinimum` / `onRateBlur`: the rate is clamped to at least 1% (`MIN_INTEREST_RATE`). This also guarantees the 80% binary search finds an upper bound. An empty rate stays empty on blur.
   - `needsRate` / `hasInput`: the interest rate starts empty, and the results wait for it. `hasInput` is true only when Step 1 (`hasStepOneInput`) and the rate are both filled in; until then the result cards say "Enter an interest rate".
 - **Starting values.** Every rate starts at 0%: interest rate, property tax, home insurance and both pledge returns start as empty boxes with a "0" placeholder, and the tax bracket starts on 0%. The user asked for this. The spec's top-level `beforeEach` sets typical values (6% rate, 4% pledge return, 1% property tax, 0.25% insurance, 30% bracket) because the longhand tests are written for them; the "starting values" block checks the real defaults.
-- **Tax savings** = min(loan, $750k) × rate × tax bracket, in both scenarios. The loan is the full price for the 100% scenario and 80% of the price for the 80% scenario. The same number is used for the solve and for the display.
+- **Tax savings** = min(loan, $750k) × rate × tax bracket, in both scenarios. The loan is the full price for the 100% scenario and 80% of the price for the 80% scenario. The same first-year number is used for the solve and for the display; only `buildTaxSavings()` follows it over time.
 
 ### Tests
 

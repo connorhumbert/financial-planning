@@ -2295,7 +2295,8 @@ describe('RentVsPurchaseComponent', () => {
 
       expect(line.amount).toBe(Math.round(component.lookAheadRows[30].investments));
       expect(line.detail).toBe('20% of price at 3% a year + $381.54/mo added');
-      expect(component.ioNetWorth).toBe(500_000 + line.amount - 500_000);
+      expect(component.ioNetWorth)
+        .toBe(500_000 + line.amount + Math.round(component.taxSavingsRows[29].extraInvestments) - 500_000);
     });
 
     it('adds nothing when 100% costs more per month', () => {
@@ -2401,6 +2402,137 @@ describe('RentVsPurchaseComponent', () => {
     });
   });
 
+  describe('tax savings year by year', () => {
+    function usePrice(price: number): void {
+      component.setMode('price');
+      component.homePrice = price;
+      component.recalculate();
+    }
+
+    // The 80% loan paid month by month, recomputed here: tax savings each month at a
+    // 6% rate and 30% bracket, on up to $750,000 of the balance.
+    function monthlyTaxSavings(loan: number): number[] {
+      const payment = monthlyPayment(loan, 6);
+      const savings: number[] = [];
+      for (let balance = loan; savings.length < 360; balance -= payment - balance * 0.005) {
+        savings.push(Math.min(balance, 750_000) * 0.005 * 0.3);
+      }
+      return savings;
+    }
+    const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    // Each amount goes in at the end of its month and grows from then on.
+    const futureValue = (amounts: number[], yearlyRate: number) =>
+      sum(amounts.map((amount, i) => amount * (1 + yearlyRate / 12) ** (359 - i)));
+
+    it('longhand: $3,900 a month to rent, 6% growth, matches a separate calculation', () => {
+      component.pledgeReturn = null;
+      component.pledgeGrowthReturn = 6;
+      component.ownerUtilities = 200;
+      component.ownerOther = 100;
+      component.rentUtilities = 200;
+      component.rentOther = 100;
+      setRent(3600);
+      const savings = monthlyTaxSavings(component.downPaymentPurchasePriceExact * 0.8);
+      const extra = futureValue(savings.map(s => savings[0] - s), 0.06);
+
+      // 100%: $750,000 × 6% × 30% = $13,500, every year
+      component.taxSavingsRows.forEach(row => expect(row.interestOnly).toBeCloseTo(13_500, 6));
+      expect(component.taxSavingsTotals.interestOnly).toBeCloseTo(405_000, 4);
+      expect(component.taxSavingsTotals.amortizing).toBeCloseTo(sum(savings), 4);
+      expectWithin(component.taxSavingsTotals.amortizing, 215_788.41, 0.01);
+      expectWithin(component.taxSavingsTotals.extraInvested, 119_523.41, 0.01);
+      expect(component.taxSavingsRows[29].extraInvestments).toBeCloseTo(extra, 4);
+      expect(component.ioNetWorthLines.map(line => line.amount)).toEqual([782_069, 942_014, 213_788, -782_069]);
+      expect(component.ioNetWorth).toBe(1_155_802);
+      expect(component.amortNetWorth).toBe(776_185);
+    });
+
+    it('80% tax savings are the interest paid × the bracket, and shrink every year', () => {
+      usePrice(500_000);
+      const rows = component.taxSavingsRows;
+
+      expect(rows.length).toBe(30);
+      rows.forEach((row, i) => {
+        expect(row.amortizing).toBeCloseTo(component.amortizationRows[i + 1].interest * 0.3, 6);
+        if (i > 0) expect(row.amortizing).toBeLessThan(rows[i - 1].amortizing);
+      });
+    });
+
+    it('keeps the full 80% tax break until the balance drops below $750,000', () => {
+      usePrice(1_250_000); // $1,000,000 loan
+      const rows = component.taxSavingsRows;
+      const firstYearBelow = component.amortizationRows.findIndex(row => row.balance < 750_000);
+
+      expect(firstYearBelow).toBeGreaterThan(1);
+      for (const row of rows.slice(0, firstYearBelow - 1)) {
+        expect(row.amortizing).toBeCloseTo(13_500, 6);
+        expect(row.extraInvested).toBeCloseTo(0, 6);
+      }
+      expect(rows[firstYearBelow].amortizing).toBeLessThan(13_500);
+      expect(rows[firstYearBelow].extraInvested).toBeGreaterThan(0);
+    });
+
+    it('price tab: adds only what goes beyond the first-year savings already invested', () => {
+      component.pledgeGrowthReturn = 3;
+      usePrice(500_000);
+      const savings = monthlyTaxSavings(400_000);
+
+      expect(component.monthlyPledgeAddition).toBe(381.54);
+      expect(component.taxSavingsRows[29].extraInvestments)
+        .toBeCloseTo(futureValue(savings.map(s => savings[0] - s), 0.03), 4);
+    });
+
+    it('price tab: when 100% starts out costing more, waits until the lost tax break outgrows the gap', () => {
+      component.pledgeReturn = null;
+      component.pledgeGrowthReturn = 3;
+      component.rate = 6;
+      component.taxBracket = 10;
+      usePrice(500_000);
+      const gap = Math.round(component.amortMonthlyCost * 100) / 100 - Math.round(component.ioMonthlyCost * 100) / 100;
+      const savings = monthlyTaxSavings(400_000).map(s => s / 3); // 10% bracket
+
+      expect(gap).toBeLessThan(0);
+      expect(component.monthlyPledgeAddition).toBe(0);
+      expect(component.taxSavingsRows[0].extraInvested).toBe(0);
+      expect(component.taxSavingsRows[29].extraInvestments).toBeGreaterThan(0);
+      expect(component.taxSavingsRows[29].extraInvestments)
+        .toBeCloseTo(futureValue(savings.map(s => Math.max(gap + savings[0] - s, 0)), 0.03), 4);
+    });
+
+    it('never changes the prices or monthly costs, which use first-year tax savings', () => {
+      setRent(4000);
+
+      expect(component.ioMonthlyCost).toBeCloseTo(4000, 6);
+      expect(component.amortMonthlyCost).toBeCloseTo(4000, 6);
+      expect(component.downPaymentTaxSavings).toBe(Math.round(component.mortgageAmountDownPayment * 0.06 * 0.3));
+    });
+
+    it('hides the line and the table at a 0% bracket', () => {
+      component.taxBracket = 0;
+      setRent(4000);
+      fixture.detectChanges();
+
+      for (const lines of [component.ioNetWorthLines, component.amortNetWorthLines]) {
+        expect(lines.map(line => line.label)).not.toContain('Extra tax savings invested');
+      }
+      expect((fixture.nativeElement as HTMLElement).querySelector('#taxSavingsTable')).toBeNull();
+    });
+
+    it('shows 30 years and the totals in the 100% Net worth card', () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const table = (fixture.nativeElement as HTMLElement).querySelector('#taxSavingsTable')!;
+      const totals = Array.from(table.querySelectorAll('#taxSavingsTotal td'), td => td.textContent?.trim());
+
+      expect(table.closest('.net-worth')?.querySelector('#netWorth100')).not.toBeNull();
+      expect(table.querySelectorAll('tbody tr:not(.total-row)').length).toBe(30);
+      expect(totals.slice(1, 3)).toEqual([
+        component.formatWholeDollars(component.taxSavingsTotals.interestOnly),
+        component.formatWholeDollars(component.taxSavingsTotals.amortizing),
+      ]);
+    });
+  });
+
   describe('Net worth in 30 years', () => {
     function usePrice(price: number): void {
       component.setMode('price');
@@ -2446,7 +2578,8 @@ describe('RentVsPurchaseComponent', () => {
       const Q = component.downPaymentPurchasePriceExact;
 
       expect(component.ioNetWorth)
-        .toBe(Math.round(P * 1.025 ** 30) + Math.round(P * 0.2 * (1 + 0.04 / 12) ** 360) - Math.round(P));
+        .toBe(Math.round(P * 1.025 ** 30) + Math.round(P * 0.2 * (1 + 0.04 / 12) ** 360)
+          + Math.round(component.taxSavingsRows[29].extraInvestments) - Math.round(P));
       expect(component.amortNetWorth).toBe(Math.round(Q * 1.025 ** 30));
       for (const [lines, total] of [
         [component.ioNetWorthLines, component.ioNetWorth],
@@ -2565,14 +2698,18 @@ describe('RentVsPurchaseComponent', () => {
 
         for (const card of Array.from(netWorthRow()!.querySelectorAll('.net-worth'))) {
           const details = card.querySelectorAll('details');
-          expect(details.length).toBe(1);
-          expect(details[0].open).toBeFalse();
-          expect(card.lastElementChild).toBe(details[0]);
+          // The 100% card also has "Tax savings by year"
+          expect(details.length).toBe(card.querySelector('#netWorth100') ? 2 : 1);
+          details.forEach(table => {
+            expect(table.open).toBeFalse();
+            expect(table.parentElement).toBe(card.lastElementChild as HTMLElement);
+          });
           // header, summary, lines, table: one per shared subgrid row, so the cards line up
           expect(card.children.length).toBe(4);
         }
         expect(el().querySelectorAll('.schedule-table').length).toBe(1);
-        expect(el().querySelectorAll('.look-ahead-table:not(.schedule-table)').length).toBe(1);
+        expect(el().querySelectorAll('#eachYearTable').length).toBe(1);
+        expect(el().querySelectorAll('#taxSavingsTable').length).toBe(1);
       });
 
       it('keeps each table once when the 30-year cards are turned back on', () => {
@@ -2583,7 +2720,8 @@ describe('RentVsPurchaseComponent', () => {
         expect(el().querySelector('.look-ahead')).not.toBeNull();
         expect(el().querySelector('.equity')).not.toBeNull();
         expect(el().querySelectorAll('.schedule-table').length).toBe(1);
-        expect(el().querySelectorAll('.look-ahead-table:not(.schedule-table)').length).toBe(1);
+        expect(el().querySelectorAll('#eachYearTable').length).toBe(1);
+        expect(el().querySelectorAll('#taxSavingsTable').length).toBe(1);
       });
 
       it('never says "10 years" anywhere on the page', () => {
@@ -2638,7 +2776,7 @@ describe('RentVsPurchaseComponent', () => {
         const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
         const labels = (card: Element) => Array.from(card.querySelectorAll('.line-label')).map(l => l.textContent);
 
-        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Loan balance']);
+        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Extra tax savings invested', 'Loan balance']);
         expect(io.textContent).toContain('−$1,000,000');
         expect(io.textContent).toContain('assumes interest-only payments for all 30 years');
         expect(labels(amort)).toEqual(labels(io));
@@ -2656,7 +2794,7 @@ describe('RentVsPurchaseComponent', () => {
         const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
         const labels = (card: Element) => Array.from(card.querySelectorAll('.line-label')).map(l => l.textContent);
 
-        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Loan balance']);
+        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Extra tax savings invested', 'Loan balance']);
         expect(labels(amort)).toEqual(labels(io));
       });
 
