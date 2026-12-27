@@ -855,7 +855,7 @@ export class RentVsPurchaseComponent {
   }
 
   // "Net worth" in LOAN_TERM_YEARS years. Display only: never changes a price or cost.
-  //   100%: home value + pledged investments + extra tax savings invested − the loan (interest-only, never paid down)
+  //   100%: home value + pledged investments + extra invested tax savings − the loan (interest-only, never paid down)
   //   80%:  home value − the loan balance left (paid off by then, so $0)
   // Home value = price × (1 + home value growth)^years.
   // Both cards list the same lines in the same order, so they compare line by line:
@@ -868,7 +868,7 @@ export class RentVsPurchaseComponent {
     const total = (lines: NetWorthLine[]) => lines.reduce((sum, line) => sum + line.amount, 0);
 
     const extraTaxLine = (detail: string, amount: number): NetWorthLine[] =>
-      this.taxBracket > 0 ? [{ label: 'Extra tax savings invested', detail, amount: Math.round(amount) }] : [];
+      this.taxBracket > 0 ? [{ label: 'Extra invested tax savings', detail, amount: Math.round(amount) }] : [];
 
     const P = this.purchasePriceExact;
     this.ioHomeValue = grow(P);

@@ -2579,7 +2579,7 @@ describe('RentVsPurchaseComponent', () => {
       fixture.detectChanges();
 
       for (const lines of [component.ioNetWorthLines, component.amortNetWorthLines]) {
-        expect(lines.map(line => line.label)).not.toContain('Extra tax savings invested');
+        expect(lines.map(line => line.label)).not.toContain('Extra invested tax savings');
       }
       expect((fixture.nativeElement as HTMLElement).querySelector('#taxSavingsTable')).toBeNull();
     });
@@ -2843,7 +2843,7 @@ describe('RentVsPurchaseComponent', () => {
         const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
         const labels = (card: Element) => Array.from(card.querySelectorAll('.line-label')).map(l => l.textContent);
 
-        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Extra tax savings invested', 'Loan balance']);
+        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Extra invested tax savings', 'Loan balance']);
         expect(io.textContent).toContain('−$1,000,000');
         expect(io.textContent).toContain('assumes interest-only payments for all 30 years');
         expect(labels(amort)).toEqual(labels(io));
@@ -2861,7 +2861,7 @@ describe('RentVsPurchaseComponent', () => {
         const [io, amort] = Array.from(netWorthRow()!.querySelectorAll('.net-worth'));
         const labels = (card: Element) => Array.from(card.querySelectorAll('.line-label')).map(l => l.textContent);
 
-        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Extra tax savings invested', 'Loan balance']);
+        expect(labels(io)).toEqual(['Home value', 'Pledged investments', 'Extra invested tax savings', 'Loan balance']);
         expect(labels(amort)).toEqual(labels(io));
       });
 
