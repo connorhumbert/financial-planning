@@ -66,7 +66,7 @@ Then it calls `buildNetWorth()`, which builds the "Net worth" cards (display onl
 
 Both cards list the same lines in the same order (Home value, Pledged investments, Extra tax savings invested, Loan balance); the 80% card shows $0 for the middle two. The user asked for this, so a line added to one card goes on both.
 
-**Keep renting (rent tab only).** Last, `buildRenter()` builds a third Net worth card (`#renterCard`, display only), which the user asked for: what the renter has after 30 years if they never buy. It's 20% of the 100% side's price (the 80% side's when the 100% side has no maximum), compounding monthly. The renter has no home to spend the "Paid toward monthly cost" slice on, so both slices of the return stay invested (`totalPledgeReturn`). It has the same lines as the buying cards, with $0 for the home, extra tax savings and loan. The renter doesn't get the 100% buyer's extra monthly investing (the "Extra tax savings invested" line); the user's reason is that a renter has no tax deduction. `#renterNote` on the card says it isn't included, whenever it's above $0. The user chose to leave out rent increases, so the cost to rent stays the same for 30 years; don't add an increase box. The row is three columns from 1000px (`.three-up`). Below that, `#netWorthSummary` lists the three totals together above them.
+The rent tab briefly had a third "Keep renting" card (v0.10.0 and v0.10.1). The user didn't like it and asked to take it out, so don't add it back.
 
 Each line is rounded to whole dollars, and the total is the sum of the rounded lines.
 

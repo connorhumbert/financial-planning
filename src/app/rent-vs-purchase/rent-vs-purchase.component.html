@@ -700,24 +700,8 @@
         </div>
       }
 
-      @if (mode === 'rent') {
-        <!-- Only where three columns don't fit (see styles.scss): shows the totals together -->
-        <section class="card net-worth-summary" id="netWorthSummary" aria-labelledby="netWorthSummaryHeading">
-          <h3 class="card-title" id="netWorthSummaryHeading">Net worth in {{ loanTermYears }} years</h3>
-          <dl class="stat-list">
-            @if (showLookAhead) {
-              <div class="stat-row"><dt>Buy with 100% financing</dt><dd>{{ formatWholeDollarsSigned(ioNetWorth) }}</dd></div>
-            }
-            @if (showEquity) {
-              <div class="stat-row"><dt>Buy with 80% financing</dt><dd>{{ formatWholeDollarsSigned(amortNetWorth) }}</dd></div>
-            }
-            <div class="stat-row"><dt>Keep renting</dt><dd>{{ formatWholeDollarsSigned(renterNetWorth) }}</dd></div>
-          </dl>
-        </section>
-      }
-
-      <!-- Net worth in 30 years: one card per scenario, plus "Keep renting" on the rent tab -->
-      <div class="results future-row" id="netWorthRow" [class.three-up]="mode === 'rent'">
+      <!-- Net worth in 30 years: one card under each scenario's column -->
+      <div class="results future-row" id="netWorthRow">
         @if (showLookAhead) {
           <ng-container *ngTemplateOutlet="netWorthCard; context: {
             id: 'netWorth100', financing: '100%', price: purchasePrice,
@@ -742,10 +726,6 @@
           <ng-container *ngTemplateOutlet="netWorthCard; context: {
             id: 'netWorth80', financing: '80%', price: downPaymentPurchasePrice,
             homeValue: amortHomeValue, lines: amortNetWorthLines, total: amortNetWorth, table: scheduleTable }" />
-        }
-
-        @if (mode === 'rent') {
-          <ng-container *ngTemplateOutlet="renterCard" />
         }
       </div>
     }
@@ -794,92 +774,31 @@
         }
       </div>
 
-      <ng-container *ngTemplateOutlet="netWorthBox; context: { id, lines, total }" />
+      <div class="breakdown net-worth-box">
+        <table class="breakdown-table">
+          <tbody>
+            @for (line of lines; track line.label) {
+              <tr>
+                <td>
+                  <span class="line-label">{{ line.label }}</span>
+                  <span class="line-detail">{{ line.detail }}</span>
+                </td>
+                <td class="line-amount">
+                  {{ formatWholeDollarsSigned(line.amount) }}
+                </td>
+              </tr>
+            }
+            <tr class="total-row grand-total" [id]="id + 'Total'">
+              <td>Net worth</td>
+              <td class="line-amount">{{ formatWholeDollarsSigned(total) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <div>
         <ng-container *ngTemplateOutlet="table" />
         <ng-container *ngTemplateOutlet="taxTable" />
-      </div>
-    </section>
-  </ng-template>
-
-  <!-- The lines of a Net worth card and their total -->
-  <ng-template #netWorthBox let-id="id" let-lines="lines" let-total="total">
-    <div class="breakdown net-worth-box">
-      <table class="breakdown-table">
-        <tbody>
-          @for (line of lines; track line.label) {
-            <tr>
-              <td>
-                <span class="line-label">{{ line.label }}</span>
-                <span class="line-detail">{{ line.detail }}</span>
-              </td>
-              <td class="line-amount">
-                {{ formatWholeDollarsSigned(line.amount) }}
-              </td>
-            </tr>
-          }
-          <tr class="total-row grand-total" [id]="id + 'Total'">
-            <td>Net worth</td>
-            <td class="line-amount">{{ formatWholeDollarsSigned(total) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </ng-template>
-
-  <!-- Rent tab: the renter's net worth, beside the two buying cards -->
-  <ng-template #renterCard>
-    <section class="card future-card net-worth" id="renterCard" aria-labelledby="netWorthRentHeading">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title" id="netWorthRentHeading">Keep renting</h3>
-          <p class="card-subtitle">Your net worth in {{ loanTermYears }} years if you don't buy.</p>
-        </div>
-      </div>
-
-      <div class="look-ahead-side">
-        <p class="result-label">Net worth in {{ loanTermYears }} years</p>
-        <p class="look-ahead-value money" id="netWorthRent">{{ formatWholeDollarsSigned(renterNetWorth) }}</p>
-        <p class="look-ahead-detail">
-          Assumes your cost to rent stays at {{ formatPrice(rentMonthlyPayment) }} a month, and you invest
-          {{ formatWholeDollars(renterRows[0].investments) }} instead of using it to buy.
-        </p>
-        @if (showRenterNote) {
-          <p class="look-ahead-note" id="renterNote">
-            Not included here: the 100% side also invests extra money each month, on top of
-            {{ formatPrice(rentMonthlyPayment) }}. That adds {{ formatWholeDollars(extraTaxSavingsInvested) }} to its
-            net worth, on the "Extra tax savings invested" line.
-          </p>
-        }
-      </div>
-
-      <ng-container *ngTemplateOutlet="netWorthBox; context: { id: 'netWorthRent', lines: renterNetWorthLines, total: renterNetWorth }" />
-
-      <div>
-        <details class="breakdown">
-          <summary>Investments by year</summary>
-          <div class="table-scroll">
-            <table class="breakdown-table look-ahead-table" id="renterTable">
-              <thead>
-                <tr>
-                  <th scope="col">Year</th>
-                  <th scope="col">Investments</th>
-                  <th scope="col">Growth</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of renterRows; track row.year) {
-                  <tr [class.is-highlight]="row.year === loanTermYears">
-                    <td>{{ row.year === 0 ? 'Today' : row.year }}</td>
-                    <td class="line-amount">{{ formatWholeDollars(row.investments) }}</td>
-                    <td class="line-amount">{{ row.year === 0 ? '—' : formatWholeDollars(row.growth) }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </details>
       </div>
     </section>
   </ng-template>
