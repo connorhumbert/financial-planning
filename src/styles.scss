@@ -530,16 +530,20 @@ select.input {
 .mode-tabs {
   align-self: center;
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: 1fr 1fr;
   gap: 4px;
   width: 100%;
-  max-width: 720px;
+  max-width: 840px;
   padding: 4px;
   border-radius: 16px;
   background: var(--color-border);
 }
 
+/* Flex keeps both titles on the same line when one label is longer */
 .mode-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   padding: 12px 20px;
   border: none;
   border-radius: 12px;
