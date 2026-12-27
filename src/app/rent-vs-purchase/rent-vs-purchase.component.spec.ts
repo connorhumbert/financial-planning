@@ -1432,6 +1432,15 @@ describe('RentVsPurchaseComponent', () => {
         return el;
       }
 
+      it('names each calculator on its button', () => {
+        fixture.detectChanges();
+        expect(text('#rentTab')?.replace(/\s+/g, ' ')).toBe(
+          'Start with cost to rent and show me how much house I can buy for the same cost ' +
+            'using 100% financing vs 80% financing',
+        );
+        expect(text('#priceTab')).toBe('Start with a home price');
+      });
+
       it('swaps Step 1 to a purchase price field', async () => {
         const el = await clickPriceTab();
 

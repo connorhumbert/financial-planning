@@ -529,17 +529,20 @@ select.input {
 
 .mode-tabs {
   align-self: center;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
   gap: 4px;
+  width: 100%;
+  max-width: 720px;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--color-border);
 }
 
 .mode-tab {
-  padding: 9px 20px;
+  padding: 12px 20px;
   border: none;
-  border-radius: 999px;
+  border-radius: 12px;
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
@@ -547,6 +550,19 @@ select.input {
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mode-tab-title,
+.mode-tab-detail {
+  display: block;
+}
+
+.mode-tab-detail {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .mode-tab:hover {
@@ -566,12 +582,11 @@ select.input {
 
 @media (max-width: 560px) {
   .mode-tabs {
-    align-self: stretch;
+    grid-template-columns: 1fr;
   }
 
   .mode-tab {
-    flex: 1;
-    padding: 9px 12px;
+    padding: 12px;
   }
 }
 

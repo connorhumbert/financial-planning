@@ -10,12 +10,13 @@
     <button #rentTab type="button" role="tab" id="rentTab" class="mode-tab"
       aria-controls="step1Panel" [attr.aria-selected]="mode === 'rent'"
       [attr.tabindex]="mode === 'rent' ? 0 : -1" (click)="setMode('rent')">
-      Start with my rent
+      <span class="mode-tab-title">Start with cost to rent</span>&ngsp;
+      <span class="mode-tab-detail">and show me how much house I can buy for the same cost using 100% financing vs 80% financing</span>
     </button>
     <button #priceTab type="button" role="tab" id="priceTab" class="mode-tab"
       aria-controls="step1Panel" [attr.aria-selected]="mode === 'price'"
       [attr.tabindex]="mode === 'price' ? 0 : -1" (click)="setMode('price')">
-      Start with a home price
+      <span class="mode-tab-title">Start with a home price</span>
     </button>
   </div>
 
