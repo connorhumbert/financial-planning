@@ -705,6 +705,28 @@ export class RentVsPurchaseComponent {
     return this.showLookAhead || this.showEquity;
   }
 
+  // The answer panel compares the two net worths, so it needs both.
+  get showAnswer(): boolean {
+    return this.showLookAhead && this.showEquity;
+  }
+
+  // Until "Left invested to grow" has a value, the 100% side's investments don't
+  // grow, so the panel asks for it instead of naming a winner. A typed 0 counts.
+  get needsGrowthReturn(): boolean {
+    return this.pledgeGrowthReturn == null;
+  }
+
+  // How much more the 100% side ends up with; negative when the 80% side has more.
+  get netWorthDifference(): number {
+    return this.ioNetWorth - this.amortNetWorth;
+  }
+
+  // Bar length as a % of the larger net worth; a negative net worth has no bar.
+  netWorthBarWidth(netWorth: number): number {
+    const largest = Math.max(this.ioNetWorth, this.amortNetWorth);
+    return largest > 0 ? Math.max(netWorth, 0) / largest * 100 : 0;
+  }
+
   get equityStart(): AmortizationRow | undefined {
     return this.amortizationRows[0];
   }

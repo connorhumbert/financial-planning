@@ -3,13 +3,13 @@
 
 :root {
   /* Color */
-  --color-bg: #f4f6fa;
+  --color-bg: #f2f4f7;
   --color-surface: #ffffff;
   --color-surface-muted: #f8fafc;
   --color-border: #e2e8f0;
   --color-border-strong: #cbd5e1;
-  --color-text: #0f172a;
-  --color-text-muted: #64748b;
+  --color-text: #0f2038;
+  --color-text-muted: #56657a;
   --color-placeholder: #94a3b8;
   --color-accent: #2563eb;
   --color-accent-strong: #1d4ed8;
@@ -20,16 +20,21 @@
   --color-danger: #b91c1c;
   --color-next: #dc2626;
   --color-next-soft: #fee2e2;
+  --color-dark: #0f2038;
+  --color-on-dark-muted: #b9c8db;
+  /* One color per financing side, everywhere the two are compared */
+  --color-side-100: #3f8df0;
+  --color-side-80: #d9772f;
   --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
 
   /* Shape */
   --radius-sm: 8px;
   --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-lg: 14px;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
 
   /* Type */
-  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Figtree Variable', Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 *,
@@ -39,6 +44,8 @@
 }
 
 html {
+  /* Keeps a focused box clear of the answer bar at the bottom */
+  scroll-padding-bottom: 120px;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -88,9 +95,9 @@ p {
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  border-radius: 8px;
+  background: var(--color-dark);
+  color: var(--color-surface);
   font-size: 0.875rem;
   font-weight: 700;
 }
@@ -398,6 +405,7 @@ select.input {
 
 .stat-list {
   margin: 0;
+  padding: 0 16px 4px;
 }
 
 .stat-row {
@@ -421,15 +429,16 @@ select.input {
   text-align: right;
 }
 
-/* "How this is calculated" disclosure */
-.breakdown {
-  margin-top: 16px;
+/* "See loan amount…" and "How this is calculated" disclosures */
+.breakdown,
+.stat-details {
+  margin-top: 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface-muted);
 }
 
-.breakdown summary {
+:is(.breakdown, .stat-details) summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -443,11 +452,11 @@ select.input {
   border-radius: var(--radius-md);
 }
 
-.breakdown summary::-webkit-details-marker {
+:is(.breakdown, .stat-details) summary::-webkit-details-marker {
   display: none;
 }
 
-.breakdown summary::after {
+:is(.breakdown, .stat-details) summary::after {
   content: '';
   width: 8px;
   height: 8px;
@@ -457,15 +466,15 @@ select.input {
   transition: transform 0.15s ease;
 }
 
-.breakdown[open] summary::after {
+:is(.breakdown, .stat-details)[open] summary::after {
   transform: rotate(-135deg) translateY(-2px);
 }
 
-.breakdown summary:hover {
+:is(.breakdown, .stat-details) summary:hover {
   color: var(--color-accent-strong);
 }
 
-.breakdown summary:focus-visible {
+:is(.breakdown, .stat-details) summary:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -525,18 +534,37 @@ select.input {
   font-weight: 600;
 }
 
+/* ---------- Page header ---------- */
+
+/* Dark band across the whole window; the start buttons overlap its lower edge */
+.page-header {
+  padding: 52px 0 84px;
+  background: var(--color-dark);
+  color: var(--color-surface);
+  box-shadow: 0 0 0 100vmax var(--color-dark);
+  clip-path: inset(0 -100vmax);
+}
+
+@media (max-width: 600px) {
+  .page-header { padding: 30px 0 72px; }
+}
+
 /* ---------- Segmented tabs (calculator switch) ---------- */
 
 .mode-tabs {
+  position: relative;
+  z-index: 1;
+  margin-top: -80px;
   align-self: center;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   width: 100%;
   max-width: 840px;
-  padding: 4px;
+  padding: 6px;
   border-radius: 16px;
-  background: var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgba(15, 32, 56, 0.16);
 }
 
 /* Flex keeps both titles on the same line when one label is longer */
@@ -913,4 +941,104 @@ select.input {
 @media (max-width: 480px) {
   .la-y-axis { flex-basis: 40px; }
   .la-x-axis, .la-axis-title, .la-legend { margin-left: 40px; }
+}
+
+/* ---------- Answer panel and answer bar ---------- */
+
+/* A financing side's name with its color beside it */
+.side-label::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 3px;
+  background: var(--side);
+}
+
+.is-100 { --side: var(--color-side-100); }
+.is-80 { --side: var(--color-side-80); }
+
+.answer-panel {
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: var(--color-dark);
+  color: var(--color-surface);
+}
+
+.answer-lead {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--color-on-dark-muted);
+  text-wrap: balance;
+}
+
+.answer-amount {
+  margin: 6px 0 2px;
+  font-size: clamp(2.25rem, 11vw, 3.5rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.answer-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 7px 16px;
+  margin-top: 18px;
+}
+
+.answer-bar strong { font-size: 1.125rem; }
+
+.answer-bar-fill {
+  grid-column: 1 / -1;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: var(--side);
+  transition: width 0.3s ease;
+}
+
+/* Sticks to the bottom of the window until the page's end; full window width */
+.answer-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding: 12px 0 calc(14px + env(safe-area-inset-bottom));
+  background: var(--color-dark);
+  color: var(--color-surface);
+  box-shadow: 0 0 0 100vmax var(--color-dark);
+  clip-path: inset(0 -100vmax);
+}
+
+.answer-dock-title {
+  font-size: 0.8125rem;
+  color: var(--color-on-dark-muted);
+}
+
+.answer-dock-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 2px;
+  font-size: 0.875rem;
+}
+
+.answer-dock strong {
+  display: block;
+  font-size: 1.3125rem;
+  line-height: 1.3;
+}
+
+/* Too short a window (a phone on its side) to give the bar a permanent place */
+@media (max-height: 480px) {
+  .answer-dock { position: static; }
+}
+
+@media (max-width: 600px) {
+  .answer-panel { padding: 22px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-bar-fill { transition: none; }
 }

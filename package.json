@@ -1,6 +1,6 @@
 {
   "name": "financial-planning",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -17,7 +17,7 @@
     "@angular/forms": "^18.2.0",
     "@angular/platform-browser": "^18.2.0",
     "@angular/platform-browser-dynamic": "^18.2.0",
-    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/figtree": "^6.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.14.10"

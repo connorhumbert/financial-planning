@@ -2826,4 +2826,130 @@ describe('RentVsPurchaseComponent', () => {
       });
     });
   });
+
+  describe('answer panel and answer bar', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+    const barWidths = () => Array.from(el().querySelectorAll<HTMLElement>('.answer-bar-fill'), bar => parseFloat(bar.style.width));
+
+    function usePrice(price: number): void {
+      component.setMode('price');
+      component.homePrice = price;
+      component.recalculate();
+      fixture.detectChanges();
+    }
+
+    it('waits for input: no panel, and the bar says where the answer will be', () => {
+      expect(el().querySelector('#answerPanel')).toBeNull();
+      expect(text('#dockTitle')).toBe('Your answer appears here as you type');
+      expect(text('#dock100')).toBe('–');
+      expect(text('#dock80')).toBe('–');
+    });
+
+    it('asks for "Left invested to grow" instead of naming a winner while it is blank', () => {
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(text('#answerPrompt')).toContain('Left invested to grow');
+      expect(el().querySelector('#answerAmount')).toBeNull();
+
+      component.pledgeGrowthReturn = 0;
+      component.recalculate();
+      fixture.detectChanges();
+      expect(el().querySelector('#answerPrompt')).toBeNull();
+      expect(el().querySelector('#answerAmount')).not.toBeNull();
+    });
+
+    it('leads with the difference between the two Net worth cards, and draws the bars to scale', () => {
+      component.pledgeGrowthReturn = 8;
+      setRent(4000);
+      fixture.detectChanges();
+      const difference = component.ioNetWorth - component.amortNetWorth;
+
+      expect(difference).toBeGreaterThan(0);
+      expect(text('#answerHeading')).toBe('After 30 years, 100% financing leaves you with');
+      expect(text('#answerAmount')).toBe(`${component.formatWholeDollars(difference)} more`);
+      expect(text('#answerNote')).toBe('than 80% financing, using your numbers.');
+      expect(text('#answer100')).toBe(text('#netWorth100'));
+      expect(text('#answer80')).toBe(text('#netWorth80'));
+      expect(barWidths()[0]).toBe(100);
+      expect(barWidths()[1]).toBeCloseTo(component.amortNetWorth / component.ioNetWorth * 100, 2);
+    });
+
+    it('says so when 80% financing ends up with more', () => {
+      component.pledgeGrowthReturn = 0;
+      usePrice(500_000);
+
+      expect(component.ioNetWorth).toBeLessThan(component.amortNetWorth);
+      expect(text('#answerHeading')).toBe('After 30 years, 80% financing leaves you with');
+      expect(text('#answerAmount'))
+        .toBe(`${component.formatWholeDollars(component.amortNetWorth - component.ioNetWorth)} more`);
+      expect(text('#answerNote')).toBe('than 100% financing, using your numbers.');
+      expect(barWidths()[1]).toBe(100);
+    });
+
+    it('reads well when both sides tie, and gives a negative net worth no bar', () => {
+      component.pledgeGrowthReturn = 5;
+      usePrice(500_000);
+      component.ioNetWorth = component.amortNetWorth = 500_000;
+      fixture.detectChanges();
+      expect(text('#answerAmount')).toBe('The same');
+      expect(text('#answerNote')).toBe('with 100% or 80% financing, using your numbers.');
+
+      component.ioNetWorth = -20_000;
+      fixture.detectChanges();
+      expect(text('#answer100')).toBe('−$20,000');
+      expect(barWidths()).toEqual([0, 100]);
+    });
+
+    it('shows the same prices in the bar as in the result cards on the rent tab', () => {
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(text('#dockTitle')).toBe('Highest price for $4,000.00 a month');
+      expect(text('#dock100')).toBe(text('#purchasePrice'));
+      expect(text('#dock80')).toBe(text('#downPaymentPurchasePrice'));
+    });
+
+    it('shows the monthly costs in the bar on the price tab', () => {
+      usePrice(500_000);
+
+      expect(text('#dockTitle')).toBe('Monthly cost for a $500,000 home');
+      expect(text('#dock100')).toBe(text('#ioMonthlyCost'));
+      expect(text('#dock80')).toBe(text('#amortMonthlyCost'));
+    });
+
+    it('has no panel when 100% financing has no maximum price', () => {
+      component.pledgeReturn = 40;
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(el().querySelector('#answerPanel')).toBeNull();
+      expect(text('#dock100')).toBe('No maximum');
+    });
+
+    it('has no panel or prices when fixed costs use up the rent', () => {
+      component.maintenance = 5000;
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(el().querySelector('#answerPanel')).toBeNull();
+      expect(text('#dockTitle')).toContain('No price fits this rent');
+      expect(text('#dock100')).toBe('–');
+      expect(text('#dock80')).toBe('–');
+    });
+
+    it('keeps each cost list closed behind a tap', () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const lists = Array.from(el().querySelectorAll<HTMLDetailsElement>('.result-card .stat-details'));
+
+      expect(lists.length).toBe(2);
+      lists.forEach(list => {
+        expect(list.open).toBeFalse();
+        expect(list.querySelector('summary')!.textContent!.trim()).toBe('See loan amount, tax savings and more');
+        expect(list.querySelectorAll('dt').length).toBe(6);
+      });
+    });
+  });
 });
