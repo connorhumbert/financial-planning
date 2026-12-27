@@ -57,6 +57,13 @@ export interface LookAheadRow {
   investmentGrowth: number; // market growth during this year, not counting what was added
 }
 
+// One year of the renter's investments (end-of-year values), years 0 to LOAN_TERM_YEARS.
+export interface RenterRow {
+  year: number; // 0 = today
+  investments: number;
+  growth: number; // during this year
+}
+
 // One year's bar in the look-ahead chart; height is % of the y-axis top.
 export interface LookAheadBar {
   year: number;
@@ -198,6 +205,10 @@ export class RentVsPurchaseComponent {
   ioNetWorth = 0;
   amortNetWorthLines: NetWorthLine[] = [];
   amortNetWorth = 0;
+  // Rent tab only: the "Keep renting" card
+  renterRows: RenterRow[] = [];
+  renterNetWorthLines: NetWorthLine[] = [];
+  renterNetWorth = 0;
   // True when pledge income would cover all price-based costs (no maximum price)
   pledgeReturnTooHigh = false;
   // Highest pledge return (%) that still gives a maximum price at current settings
@@ -569,6 +580,7 @@ export class RentVsPurchaseComponent {
     this.buildAmortization(rate);
     this.buildTaxSavings(rate, bracket);
     this.buildNetWorth();
+    this.buildRenter();
   }
 
   // Total yearly return on the pledged 20%: both slices together.
@@ -871,6 +883,37 @@ export class RentVsPurchaseComponent {
       },
     ];
     this.amortNetWorth = total(this.amortNetWorthLines);
+  }
+
+  // "Keep renting" (rent tab, display only): the renter pays the same cost to rent for
+  // LOAN_TERM_YEARS years and keeps 20% of the price invested instead of buying. The
+  // price is the 100% side's, or the 80% side's when the 100% side has no maximum.
+  // The 100% buyer spends the "Paid toward monthly cost" slice of the return on the
+  // home. The renter doesn't need to, so both slices stay invested and compound monthly.
+  private buildRenter(): void {
+    const start = PLEDGE_INVESTED_SHARE
+      * (this.pledgeReturnTooHigh ? this.downPaymentPurchasePriceExact : this.purchasePriceExact);
+    const monthlyGrowth = this.totalPledgeReturn / 100 / 12;
+    const valueAt = (year: number) => start * Math.pow(1 + monthlyGrowth, 12 * year);
+    this.renterRows = Array.from({ length: LOAN_TERM_YEARS + 1 }, (_, year) => ({
+      year,
+      investments: valueAt(year),
+      growth: year > 0 ? valueAt(year) - valueAt(year - 1) : 0,
+    }));
+
+    // Same lines, in the same order, as the two buying cards.
+    this.renterNetWorthLines = [
+      { label: 'Home value', detail: "none: you don't own a home", amount: 0 },
+      {
+        label: 'Investments',
+        detail: `20% of ${this.pledgeReturnTooHigh ? 'the 80% side\'s' : 'the 100% side\'s'} price at ${this.formatRate(this.totalPledgeReturn)} a year`,
+        amount: Math.round(valueAt(LOAN_TERM_YEARS)),
+      },
+      ...(this.taxBracket > 0
+        ? [{ label: 'Extra tax savings invested', detail: 'none: no mortgage, so no tax break', amount: 0 }] : []),
+      { label: 'Loan balance', detail: 'none: no loan', amount: 0 },
+    ];
+    this.renterNetWorth = this.renterNetWorthLines.reduce((sum, line) => sum + line.amount, 0);
   }
 
   // Y-axis: 4 clean steps from $0 up past the largest value (top 0 if nothing to show).

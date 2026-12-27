@@ -852,6 +852,21 @@ select.input {
   padding-top: 5px;
 }
 
+/* Rent tab: "Keep renting" is a third column where there's room for it */
+@media (min-width: 1000px) {
+  .results.future-row.three-up {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* The totals together, only where there's no room for three columns */
+.net-worth-summary .card-title { margin-bottom: 12px; }
+
+@media (min-width: 1000px) {
+  .net-worth-summary { display: none; }
+}
+
 /* Amortization schedule (5 columns) and the price tab's Pledged investments by year table (4 columns):
    tighter cells, scrolling if still too wide */
 .table-scroll {

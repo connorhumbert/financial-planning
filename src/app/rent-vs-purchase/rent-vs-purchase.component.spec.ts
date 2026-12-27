@@ -2826,4 +2826,89 @@ describe('RentVsPurchaseComponent', () => {
       });
     });
   });
+
+  describe('Keep renting (rent tab)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it("longhand: $3,900 cost to rent, 20% of the 100% side's price at 6%", () => {
+      component.pledgeReturn = null;
+      component.pledgeGrowthReturn = 6;
+      component.ownerUtilities = 200;
+      component.ownerOther = 100;
+      component.rentUtilities = 200;
+      component.rentOther = 100;
+      setRent(3600);
+      // (46,800 − 3,600 + 750,000 × 6% × 30%) ÷ (6% + 1% + 0.25%)
+      const price = 56_700 / 0.0725;
+      const expected = price * 0.2 * Math.pow(1.005, 360);
+
+      expect(component.renterNetWorth).toBe(Math.round(expected));
+      expect(component.renterNetWorth).toBe(942_014);
+      expect(component.ioNetWorth).toBe(1_155_802);
+      expect(component.amortNetWorth).toBe(776_185);
+    });
+
+    it('keeps both parts of the return invested, since the renter has no home to spend it on', () => {
+      component.pledgeReturn = 4;
+      component.pledgeGrowthReturn = 2;
+      setRent(4000);
+
+      expect(component.renterNetWorth)
+        .toBe(Math.round(component.purchasePriceExact * 0.2 * Math.pow(1.005, 360)));
+    });
+
+    it("each year's growth adds up, for years 0 to 30", () => {
+      component.pledgeGrowthReturn = 5;
+      setRent(4000);
+      const rows = component.renterRows;
+
+      expect(rows.length).toBe(31);
+      expect(rows[0].investments).toBeCloseTo(component.purchasePriceExact * 0.2, 6);
+      for (let i = 1; i < rows.length; i++) {
+        expect(rows[i - 1].investments + rows[i].growth).toBeCloseTo(rows[i].investments, 4);
+      }
+    });
+
+    it("uses the 80% side's price when the 100% side has no maximum", () => {
+      component.pledgeReturn = 40;
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(component.renterRows[0].investments).toBeCloseTo(component.downPaymentPurchasePriceExact * 0.2, 6);
+      expect(text('#renterCard')).toContain("20% of the 80% side's price");
+      expect(text('#netWorthSummary')).not.toContain('100% financing');
+    });
+
+    it('is the third card, with the same lines as the buying cards', () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const cards = Array.from(el().querySelectorAll('#netWorthRow > .net-worth'));
+      const lineCount = (card: Element) => card.querySelectorAll('.line-label').length;
+
+      expect(cards.length).toBe(3);
+      expect(cards[2].id).toBe('renterCard');
+      expect(cards[2].children.length).toBe(4);
+      expect(lineCount(cards[2])).toBe(lineCount(cards[0]));
+      expect(text('#netWorthRent')).toBe(component.formatWholeDollars(component.renterNetWorth));
+      expect(text('#netWorthRentTotal .line-amount')).toBe(text('#netWorthRent'));
+      expect(text('#renterCard')).toContain('stays at $4,000 a month');
+      expect(el().querySelectorAll('#netWorthSummary .stat-row').length).toBe(3);
+
+      component.taxBracket = 0;
+      component.recalculate();
+      fixture.detectChanges();
+      expect(lineCount(cards[2])).toBe(3);
+    });
+
+    it('is not on the price tab', () => {
+      component.homePrice = 500_000;
+      component.setMode('price');
+      fixture.detectChanges();
+
+      expect(el().querySelector('#renterCard')).toBeNull();
+      expect(el().querySelector('#netWorthSummary')).toBeNull();
+      expect(el().querySelector('.three-up')).toBeNull();
+    });
+  });
 });
