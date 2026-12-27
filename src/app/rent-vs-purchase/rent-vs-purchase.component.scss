@@ -22,6 +22,12 @@
   text-wrap: balance;
 }
 
+.page-tagline {
+  margin-top: 8px;
+  color: var(--color-text-muted);
+  text-wrap: balance;
+}
+
 .rent-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

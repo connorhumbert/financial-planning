@@ -913,11 +913,13 @@ describe('RentVsPurchaseComponent', () => {
     const text = (selector: string) =>
       (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
 
-    it('shows the page title on both tabs, with no subtitle', () => {
+    it('shows the page title and the smaller line under it on both tabs', () => {
       for (const mode of ['rent', 'price'] as const) {
         component.setMode(mode);
         fixture.detectChanges();
-        expect(text('.page-header')).withContext(mode).toBe('100% financing vs 80% financing');
+        expect(text('.page-title')).withContext(mode).toBe('Proper Financing of Your Home to Build Your Wealth');
+        expect(text('.page-tagline')).withContext(mode)
+          .toBe('Compare 100% and 80% financing and see your net worth after 30 years.');
       }
     });
 
