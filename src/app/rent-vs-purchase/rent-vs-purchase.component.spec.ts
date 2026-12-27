@@ -2548,6 +2548,31 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.downPaymentTaxSavings).toBe(Math.round(component.mortgageAmountDownPayment * 0.06 * 0.3));
     });
 
+    it('explains "Extra invested", and adds the first-year gap only when 100% starts out costing more', () => {
+      const note = () => (fixture.nativeElement as HTMLElement)
+        .querySelector('#extraInvestedNote')?.textContent?.replace(/\s+/g, ' ').trim();
+      const wording = 'Extra invested is the added tax advantage of the 100% loan as the years go by. ' +
+        'The interest on an 80% amortized loan decreases each year, so its tax savings shrink, while the ' +
+        "100% side's stay the same. The calculator assumes the 100% side invests this growing difference.";
+      setRent(4000);
+      fixture.detectChanges();
+      expect(note()).toBe(wording);
+
+      component.setMode('price');
+      component.homePrice = 500_000;
+      component.recalculate();
+      fixture.detectChanges();
+      expect(component.ioMonthlyCost).toBeLessThan(component.amortMonthlyCost);
+      expect(note()).toBe(wording);
+
+      component.pledgeReturn = 0;
+      component.taxBracket = 10;
+      component.recalculate();
+      fixture.detectChanges();
+      expect(component.ioMonthlyCost).toBeGreaterThan(component.amortMonthlyCost);
+      expect(note()).toContain(`${wording} With your numbers, 100% financing costs more per month at first`);
+    });
+
     it('hides the line and the table at a 0% bracket', () => {
       component.taxBracket = 0;
       setRent(4000);
