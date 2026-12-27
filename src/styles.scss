@@ -25,6 +25,11 @@
   /* One color per financing side, everywhere the two are compared */
   --color-side-100: #3f8df0;
   --color-side-80: #d9772f;
+  /* Every bar that opens to show more; used for nothing else */
+  --color-opener: #dccdfb;
+  --color-opener-hover: #cfbbf8;
+  --color-opener-border: #b79bef;
+  --color-opener-text: #4c1d95;
   --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
 
   /* Shape */
@@ -473,10 +478,18 @@ select.input {
   padding: 12px 16px;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--color-accent);
+  background: var(--color-opener);
+  color: var(--color-opener-text);
   cursor: pointer;
   list-style: none;
-  border-radius: var(--radius-md);
+  border-radius: calc(var(--radius-md) - 1px); /* sits inside the 1px border */
+}
+
+details:is(.breakdown, .stat-details) { border-color: var(--color-opener-border); }
+
+:is(.breakdown, .stat-details)[open] summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 :is(.breakdown, .stat-details) summary::-webkit-details-marker {
@@ -498,7 +511,7 @@ select.input {
 }
 
 :is(.breakdown, .stat-details) summary:hover {
-  color: var(--color-accent-strong);
+  background: var(--color-opener-hover);
 }
 
 :is(.breakdown, .stat-details) summary:focus-visible {
