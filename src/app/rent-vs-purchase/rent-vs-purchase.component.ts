@@ -836,6 +836,17 @@ export class RentVsPurchaseComponent {
     );
   }
 
+  // What the 100% buyer's extra monthly investments grow to by the end.
+  get extraTaxSavingsInvested(): number {
+    return this.taxSavingsRows.at(-1)?.extraInvestments ?? 0;
+  }
+
+  // The renter doesn't invest that extra money, so the renter card says so. Not needed
+  // when it's $0 or when there's no 100% card to compare with.
+  get showRenterNote(): boolean {
+    return this.showLookAhead && Math.round(this.extraTaxSavingsInvested) > 0;
+  }
+
   // "Net worth" in LOAN_TERM_YEARS years. Display only: never changes a price or cost.
   //   100%: home value + pledged investments + extra tax savings invested − the loan (interest-only, never paid down)
   //   80%:  home value − the loan balance left (paid off by then, so $0)
@@ -865,7 +876,7 @@ export class RentVsPurchaseComponent {
       },
       ...extraTaxLine(
         `matches what the 80% side loses as its tax break shrinks, at ${this.formatRate(this.pledgeGrowthReturn)} a year`,
-        this.taxSavingsRows.at(-1)?.extraInvestments ?? 0),
+        this.extraTaxSavingsInvested),
       { label: 'Loan balance', detail: `assumes interest-only payments for all ${LOAN_TERM_YEARS} years`, amount: -Math.round(P) },
     ];
     this.ioNetWorth = total(this.ioNetWorthLines);

@@ -2901,6 +2901,24 @@ describe('RentVsPurchaseComponent', () => {
       expect(lineCount(cards[2])).toBe(3);
     });
 
+    it("notes the 100% side's extra monthly investing, only when there is some", () => {
+      setRent(4000);
+      fixture.detectChanges();
+      const extra = component.formatWholeDollars(component.taxSavingsRows[29].extraInvestments);
+      expect(text('#renterNote')).toContain(`on top of $4,000. That adds ${extra} to its net worth`);
+
+      component.taxBracket = 0;
+      component.recalculate();
+      fixture.detectChanges();
+      expect(el().querySelector('#renterNote')).toBeNull();
+
+      component.taxBracket = 30;
+      component.pledgeReturn = 40;
+      component.recalculate();
+      fixture.detectChanges();
+      expect(el().querySelector('#renterNote')).toBeNull();
+    });
+
     it('is not on the price tab', () => {
       component.homePrice = 500_000;
       component.setMode('price');

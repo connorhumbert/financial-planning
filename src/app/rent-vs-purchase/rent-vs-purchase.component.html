@@ -845,6 +845,13 @@
           Assumes your cost to rent stays at {{ formatPrice(rentMonthlyPayment) }} a month, and you invest
           {{ formatWholeDollars(renterRows[0].investments) }} instead of using it to buy.
         </p>
+        @if (showRenterNote) {
+          <p class="look-ahead-note" id="renterNote">
+            Not included here: the 100% side also invests extra money each month, on top of
+            {{ formatPrice(rentMonthlyPayment) }}. That adds {{ formatWholeDollars(extraTaxSavingsInvested) }} to its
+            net worth, on the "Extra tax savings invested" line.
+          </p>
+        }
       </div>
 
       <ng-container *ngTemplateOutlet="netWorthBox; context: { id: 'netWorthRent', lines: renterNetWorthLines, total: renterNetWorth }" />
