@@ -89,6 +89,35 @@ p {
   margin-bottom: 22px;
 }
 
+/* A card with a dark heading band and a light blue body (Loan & property). The
+   band is pulled out to the card's edges; no overflow: hidden, which would clip
+   the info bubbles. */
+.color-card {
+  --card-pad: 28px;
+  border-color: #c3d6f1;
+  background: #dfeafa;
+}
+
+.color-card .card-header {
+  align-items: center;
+  margin: calc(-1px - var(--card-pad)) calc(-1px - var(--card-pad)) 24px;
+  padding: 18px var(--card-pad);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-dark);
+  color: var(--color-surface);
+}
+
+.color-card .card-subtitle { color: var(--color-on-dark-muted); }
+
+.color-card .step-badge {
+  background: var(--color-surface);
+  color: var(--color-dark);
+}
+
+@media (max-width: 600px) {
+  .color-card { --card-pad: 20px; }
+}
+
 .step-badge {
   flex-shrink: 0;
   display: inline-grid;
