@@ -842,12 +842,6 @@ export class RentVsPurchaseComponent {
     this.taxSavingsRows = rows;
   }
 
-  // Price tab: 100% starts out costing more per month, so the 80% side's lost tax
-  // savings have to cover that gap before anything is invested.
-  get ioCostsMoreAtFirst(): boolean {
-    return this.mode === 'price' && this.monthlyCostGap() < 0;
-  }
-
   // Tax savings and extra investments added up over the whole loan.
   get taxSavingsTotals(): { interestOnly: number; amortizing: number; extraInvested: number } {
     return this.taxSavingsRows.reduce(

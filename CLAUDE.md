@@ -107,7 +107,7 @@ The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or
 - **"Rent" vs. "cost to rent".** The rent tab's total includes utilities and other costs, so call it the "monthly cost to rent". "Rent" alone means only the Rent box.
 - The sentence under "What your rent could buy" (`#rentQuestion`) is the user's wording: "How much house could you buy assuming the same monthly cost as your current rental expense of $X?", where $X is the total monthly cost to rent. Before any rent is entered it ends at "expense?".
 - The 80% result card says "30-year amortized loan · 20% down payment"; the user chose "amortized" over "fixed".
-- The "Extra invested" note under "Tax savings by year" (`#extraInvestedNote`) is wording the user approved. When 100% starts out costing more on the price tab (`ioCostsMoreAtFirst`), one more sentence says it invests only what's left after covering that.
+- The "Extra invested" note under "Tax savings by year" (`#extraInvestedNote`) is wording the user approved. The user asked for nothing more in it, even when 100% starts out costing more on the price tab and invests only what's left after that gap.
 - Text that states an assumption says so (e.g. itemized deductions, interest-only payments for all 30 years).
 - `formatRate()` shows a yearly rate with a true minus sign, and wording around a rate has to read well when it's negative.
 
