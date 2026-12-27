@@ -74,8 +74,8 @@ When the flag is on, the two "30 years from now" cards sit side by side in a `.f
 
 The 31-bar charts label the x-axis every 5 years (`xAxisLabel()`). Tooltips anchor to the plot edge near either end (`tooltipAlignStart()` / `tooltipAlignEnd()`).
 
-**Answer first (the look the user chose).** The page has a dark header band, and the results lead with the answer:
-- `#answerPanel` sits above the result cards and shows the difference between the two Net worth totals (`netWorthDifference`), then both totals as bars. Either side can win, and the wording follows. While "Left invested to grow" is blank it asks for that box instead of naming a winner, because the 100% side's investments wouldn't be growing yet; a typed 0 counts. It needs both net worths (`showAnswer`), so it's hidden when there's no maximum price.
+**Answer first (the look the user chose).** The page has a dark header band, a net worth answer panel and an answer bar:
+- `#answerPanel` is the last box on the page on both tabs, below the Net worth cards (the user moved it there from above the result cards), and shows the difference between the two Net worth totals (`netWorthDifference`), then both totals as bars. Either side can win, and the wording follows. While "Left invested to grow" is blank it asks for that box instead of naming a winner, because the 100% side's investments wouldn't be growing yet; a typed 0 counts. It needs both net worths (`showAnswer`), so it's hidden when there's no maximum price.
 - `#answerDock` sticks to the bottom of the window with both sides' highest price (rent tab) or monthly cost (price tab). In a window under 480px tall it doesn't stick.
 - Each side has one color wherever the two are compared: `--color-side-100` (blue) and `--color-side-80` (orange), applied with `.is-100` / `.is-80`.
 

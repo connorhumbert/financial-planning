@@ -330,46 +330,6 @@
   }
 
   @if (!showFixedCostsNotice) {
-    <!-- The answer first: the difference in net worth, then both totals as bars -->
-    @if (showAnswer) {
-      <section class="answer-panel" id="answerPanel" aria-labelledby="answerHeading">
-        @if (needsGrowthReturn) {
-          <h3 class="answer-lead" id="answerHeading">Your net worth after {{ loanTermYears }} years</h3>
-          <p class="answer-note" id="answerPrompt">
-            Fill in "Left invested to grow" in Loan &amp; property to see which side leaves you with more.
-          </p>
-        } @else {
-          <h3 class="answer-lead" id="answerHeading">
-            @if (netWorthDifference === 0) {
-              After {{ loanTermYears }} years, your net worth is
-            } @else {
-              After {{ loanTermYears }} years, {{ netWorthDifference > 0 ? '100%' : '80%' }} financing leaves you with
-            }
-          </h3>
-          <p class="answer-amount money" id="answerAmount">
-            {{ netWorthDifference === 0 ? 'The same' : formatWholeDollars(netWorthDifference < 0 ? -netWorthDifference : netWorthDifference) + ' more' }}
-          </p>
-          <p class="answer-note" id="answerNote">
-            @if (netWorthDifference === 0) {
-              with 100% or 80% financing, using your numbers.
-            } @else {
-              than {{ netWorthDifference > 0 ? '80%' : '100%' }} financing, using your numbers.
-            }
-          </p>
-          <div class="answer-bar">
-            <span class="side-label is-100">100% financing</span>
-            <strong class="money" id="answer100">{{ formatWholeDollarsSigned(ioNetWorth) }}</strong>
-            <span class="answer-bar-fill is-100" aria-hidden="true" [style.width.%]="netWorthBarWidth(ioNetWorth)"></span>
-          </div>
-          <div class="answer-bar">
-            <span class="side-label is-80">80% financing</span>
-            <strong class="money" id="answer80">{{ formatWholeDollarsSigned(amortNetWorth) }}</strong>
-            <span class="answer-bar-fill is-80" aria-hidden="true" [style.width.%]="netWorthBarWidth(amortNetWorth)"></span>
-          </div>
-        }
-      </section>
-    }
-
     <div class="results">
       <!-- 100% financing, interest-only -->
       <article class="card result-card" aria-labelledby="ioHeading">
@@ -774,6 +734,46 @@
             homeValue: amortHomeValue, lines: amortNetWorthLines, total: amortNetWorth, table: scheduleTable }" />
         }
       </div>
+    }
+
+    <!-- Last box on the page: the difference in net worth, then both totals as bars -->
+    @if (showAnswer) {
+      <section class="answer-panel" id="answerPanel" aria-labelledby="answerHeading">
+        @if (needsGrowthReturn) {
+          <h3 class="answer-lead" id="answerHeading">Your net worth after {{ loanTermYears }} years</h3>
+          <p class="answer-note" id="answerPrompt">
+            Fill in "Left invested to grow" in Loan &amp; property to see which side leaves you with more.
+          </p>
+        } @else {
+          <h3 class="answer-lead" id="answerHeading">
+            @if (netWorthDifference === 0) {
+              After {{ loanTermYears }} years, your net worth is
+            } @else {
+              After {{ loanTermYears }} years, {{ netWorthDifference > 0 ? '100%' : '80%' }} financing leaves you with
+            }
+          </h3>
+          <p class="answer-amount money" id="answerAmount">
+            {{ netWorthDifference === 0 ? 'The same' : formatWholeDollars(netWorthDifference < 0 ? -netWorthDifference : netWorthDifference) + ' more' }}
+          </p>
+          <p class="answer-note" id="answerNote">
+            @if (netWorthDifference === 0) {
+              with 100% or 80% financing, using your numbers.
+            } @else {
+              than {{ netWorthDifference > 0 ? '80%' : '100%' }} financing, using your numbers.
+            }
+          </p>
+          <div class="answer-bar">
+            <span class="side-label is-100">100% financing</span>
+            <strong class="money" id="answer100">{{ formatWholeDollarsSigned(ioNetWorth) }}</strong>
+            <span class="answer-bar-fill is-100" aria-hidden="true" [style.width.%]="netWorthBarWidth(ioNetWorth)"></span>
+          </div>
+          <div class="answer-bar">
+            <span class="side-label is-80">80% financing</span>
+            <strong class="money" id="answer80">{{ formatWholeDollarsSigned(amortNetWorth) }}</strong>
+            <span class="answer-bar-fill is-80" aria-hidden="true" [style.width.%]="netWorthBarWidth(amortNetWorth)"></span>
+          </div>
+        }
+      </section>
     }
   } @else {
     <!-- Rent tab only: fixed costs alone use up the rent, so no price fits -->

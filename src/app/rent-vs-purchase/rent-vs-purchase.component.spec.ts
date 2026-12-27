@@ -2876,6 +2876,15 @@ describe('RentVsPurchaseComponent', () => {
       expect(barWidths()[1]).toBeCloseTo(component.amortNetWorth / component.ioNetWorth * 100, 2);
     });
 
+    it('is the last box on the page, below the Net worth cards, on both tabs', () => {
+      component.pledgeGrowthReturn = 5;
+      for (const show of [() => { setRent(4000); fixture.detectChanges(); }, () => usePrice(500_000)]) {
+        show();
+        const boxes = el().querySelectorAll('.card, .answer-panel');
+        expect(boxes[boxes.length - 1].id).withContext(component.mode).toBe('answerPanel');
+      }
+    });
+
     it('says so when 80% financing ends up with more', () => {
       component.pledgeGrowthReturn = 0;
       usePrice(500_000);
