@@ -933,6 +933,15 @@ describe('RentVsPurchaseComponent', () => {
       expect(text('#rentMonthlyPayment')).toBe('$3,200.00');
     });
 
+    it('describes the 80% loan as amortized on both tabs', () => {
+      for (const mode of ['rent', 'price'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelectorAll('.result-card .card-subtitle')[1].textContent!.trim())
+          .withContext(mode).toBe('30-year amortized loan · 20% down payment');
+      }
+    });
+
     it('asks the rent question with the total cost to rent at the end, once there is one', () => {
       const question = () => text('#rentQuestion')?.replace(/\s+/g, ' ');
       const start = 'How much house could you buy assuming the same monthly cost as your current rental expense';
