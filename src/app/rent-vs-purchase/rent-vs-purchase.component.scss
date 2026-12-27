@@ -98,8 +98,8 @@
 }
 
 .result-price {
-  margin: 4px 0 18px;
-  font-size: 2.5rem;
+  margin: 4px 0 14px;
+  font-size: clamp(2.25rem, 11vw, 3.25rem);
   font-weight: 750;
   letter-spacing: -0.025em;
   line-height: 1.1;
@@ -145,9 +145,5 @@
 
   .page-title {
     font-size: 1.75rem;
-  }
-
-  .result-price {
-    font-size: 2rem;
   }
 }

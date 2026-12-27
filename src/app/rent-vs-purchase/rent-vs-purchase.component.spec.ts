@@ -2830,7 +2830,7 @@ describe('RentVsPurchaseComponent', () => {
   describe('answer panel and answer bar', () => {
     const el = () => fixture.nativeElement as HTMLElement;
     const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
-    const barWidths = () => Array.from(el().querySelectorAll<HTMLElement>('.answer-bar-fill'), bar => parseFloat(bar.style.width));
+    const barWidths = () => Array.from(el().querySelectorAll<HTMLElement>('#answerPanel .answer-bar-fill'), bar => parseFloat(bar.style.width));
 
     function usePrice(price: number): void {
       component.setMode('price');
@@ -2909,6 +2909,29 @@ describe('RentVsPurchaseComponent', () => {
       fixture.detectChanges();
       expect(text('#answer100')).toBe('−$20,000');
       expect(barWidths()).toEqual([0, 100]);
+    });
+
+    it('draws the result cards\' bars to scale: price on the rent tab, monthly cost on the price tab', () => {
+      const cardBars = () =>
+        Array.from(el().querySelectorAll<HTMLElement>('.result-card .answer-bar-fill'), bar => parseFloat(bar.style.width));
+      setRent(4000);
+      fixture.detectChanges();
+      const prices = [component.purchasePrice, component.downPaymentPurchasePrice];
+      expect(cardBars().length).toBe(2);
+      cardBars().forEach((width, i) => expect(width).toBeCloseTo(prices[i] / Math.max(...prices) * 100, 2));
+
+      usePrice(500_000);
+      const costs = [component.ioMonthlyCost, component.amortMonthlyCost];
+      expect(cardBars().length).toBe(2);
+      cardBars().forEach((width, i) => expect(width).toBeCloseTo(costs[i] / Math.max(...costs) * 100, 2));
+    });
+
+    it('has no bars in the result cards when 100% financing has no maximum price', () => {
+      component.pledgeReturn = 40;
+      setRent(4000);
+      fixture.detectChanges();
+
+      expect(el().querySelectorAll('.result-card .answer-bar-fill').length).toBe(0);
     });
 
     it('shows the same prices in the bar as in the result cards on the rent tab', () => {

@@ -721,10 +721,18 @@ export class RentVsPurchaseComponent {
     return this.ioNetWorth - this.amortNetWorth;
   }
 
-  // Bar length as a % of the larger net worth; a negative net worth has no bar.
-  netWorthBarWidth(netWorth: number): number {
-    const largest = Math.max(this.ioNetWorth, this.amortNetWorth);
-    return largest > 0 ? Math.max(netWorth, 0) / largest * 100 : 0;
+  // One side's bar length, as a % of the larger of the two; a negative amount has no bar.
+  barWidth(amount: number, otherSide: number): number {
+    const largest = Math.max(amount, otherSide);
+    return largest > 0 ? Math.max(amount, 0) / largest * 100 : 0;
+  }
+
+  // The bar under a result card's headline: its price (rent tab) or monthly cost (price tab).
+  resultBarWidth(side: '100%' | '80%'): number {
+    const [io, amort] = this.mode === 'rent'
+      ? [this.purchasePrice, this.downPaymentPurchasePrice]
+      : [this.ioMonthlyCost, this.amortMonthlyCost];
+    return side === '100%' ? this.barWidth(io, amort) : this.barWidth(amort, io);
   }
 
   get equityStart(): AmortizationRow | undefined {

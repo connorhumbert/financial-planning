@@ -350,6 +350,9 @@
             <p class="result-label">Monthly cost</p>
             <p class="result-price money" id="ioMonthlyCost">{{ formatSignedCurrency(ioMonthlyCost) }}</p>
           }
+          @if (!pledgeReturnTooHigh) {
+            <span class="answer-bar-fill is-100" aria-hidden="true" [style.width.%]="resultBarWidth('100%')"></span>
+          }
 
           @if (!pledgeReturnTooHigh) {
             <details class="stat-details">
@@ -440,6 +443,9 @@
           } @else {
             <p class="result-label">Monthly cost</p>
             <p class="result-price money" id="amortMonthlyCost">{{ formatSignedCurrency(amortMonthlyCost) }}</p>
+          }
+          @if (!pledgeReturnTooHigh) {
+            <span class="answer-bar-fill is-80" aria-hidden="true" [style.width.%]="resultBarWidth('80%')"></span>
           }
 
           <details class="stat-details">
@@ -765,12 +771,12 @@
           <div class="answer-bar">
             <span class="side-label is-100">100% financing</span>
             <strong class="money" id="answer100">{{ formatWholeDollarsSigned(ioNetWorth) }}</strong>
-            <span class="answer-bar-fill is-100" aria-hidden="true" [style.width.%]="netWorthBarWidth(ioNetWorth)"></span>
+            <span class="answer-bar-fill is-100" aria-hidden="true" [style.width.%]="barWidth(ioNetWorth, amortNetWorth)"></span>
           </div>
           <div class="answer-bar">
             <span class="side-label is-80">80% financing</span>
             <strong class="money" id="answer80">{{ formatWholeDollarsSigned(amortNetWorth) }}</strong>
-            <span class="answer-bar-fill is-80" aria-hidden="true" [style.width.%]="netWorthBarWidth(amortNetWorth)"></span>
+            <span class="answer-bar-fill is-80" aria-hidden="true" [style.width.%]="barWidth(amortNetWorth, ioNetWorth)"></span>
           </div>
         }
       </section>

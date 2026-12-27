@@ -999,6 +999,26 @@ select.input {
   transition: width 0.3s ease;
 }
 
+/* The 100% and 80% result cards match the answer panel. Everything inside them
+   (lists, tables, badges) takes its colors from these tokens. */
+.result-card {
+  --color-text: #ffffff;
+  --color-text-muted: var(--color-on-dark-muted);
+  --color-surface-muted: #182c4a;
+  --color-border: #2f4667;
+  --color-border-strong: #4a6286;
+  --color-accent: #9cc5ff;
+  --color-accent-strong: #c9e0ff;
+  --color-success: #7be0a3;
+  --color-success-soft: #16402f;
+  --focus-ring: 0 0 0 3px rgba(156, 197, 255, 0.45);
+  border-color: var(--color-dark);
+  background: var(--color-dark);
+  color: var(--color-text);
+}
+
+.result-card .answer-bar-fill { margin-bottom: 8px; }
+
 /* Sticks to the bottom of the window until the page's end; full window width */
 .answer-dock {
   position: sticky;
