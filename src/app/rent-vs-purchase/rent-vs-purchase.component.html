@@ -317,7 +317,14 @@
   @if (mode === 'rent') {
     <div>
       <h2 class="results-heading">What your rent could buy</h2>
-      <p class="results-subheading">The highest price where your monthly cost to own, after tax savings and any pledge income, equals your cost to rent.</p>
+      <p class="results-subheading" id="rentQuestion">
+        How much house could you buy assuming the same monthly cost as your current rental
+        @if (rentMonthlyPayment > 0) {
+          expense of <strong class="money">{{ formatPrice(rentMonthlyPayment) }}</strong>?
+        } @else {
+          expense?
+        }
+      </p>
     </div>
   } @else {
     <div>

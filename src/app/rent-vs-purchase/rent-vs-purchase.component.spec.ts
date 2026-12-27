@@ -933,6 +933,22 @@ describe('RentVsPurchaseComponent', () => {
       expect(text('#rentMonthlyPayment')).toBe('$3,200.00');
     });
 
+    it('asks the rent question with the total cost to rent at the end, once there is one', () => {
+      const question = () => text('#rentQuestion')?.replace(/\s+/g, ' ');
+      const start = 'How much house could you buy assuming the same monthly cost as your current rental expense';
+      expect(question()).toBe(`${start}?`);
+
+      component.rentUtilities = 200;
+      component.rentOther = 100;
+      setRent(3600);
+      fixture.detectChanges();
+      expect(question()).toBe(`${start} of $3,900?`);
+
+      setRent(3600.5);
+      fixture.detectChanges();
+      expect(question()).toBe(`${start} of $3,900.50?`);
+    });
+
     it('has Rent, Utilities and Other boxes, and no renter\'s insurance box', () => {
       const el: HTMLElement = fixture.nativeElement;
       const labels = Array.from(el.querySelectorAll('.rent-grid .field-label'), l => l.textContent!.trim());
