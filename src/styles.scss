@@ -75,8 +75,8 @@ p {
 /* ---------- Cards ---------- */
 
 .card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: #dfeafa;
+  border: 1px solid #c3d6f1;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   padding: 28px;
@@ -89,13 +89,11 @@ p {
   margin-bottom: 22px;
 }
 
-/* A card with a dark heading band and a light blue body (sections 1 and 2). The
+/* A card with a dark heading band (sections 1 and 2). The
    band is pulled out to the card's edges; no overflow: hidden, which would clip
    the info bubbles. */
 .color-card {
   --card-pad: 28px;
-  border-color: #c3d6f1;
-  background: #dfeafa;
 }
 
 .color-card .card-header {
