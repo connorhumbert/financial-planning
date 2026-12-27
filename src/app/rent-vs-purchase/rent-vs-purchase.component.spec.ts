@@ -2591,6 +2591,7 @@ describe('RentVsPurchaseComponent', () => {
       const totals = Array.from(table.querySelectorAll('#taxSavingsTotal td'), td => td.textContent?.trim());
 
       expect(table.closest('.net-worth')?.querySelector('#netWorth100')).not.toBeNull();
+      expect(table.closest('details')?.querySelector('summary')?.textContent?.trim()).toBe('Extra invested tax savings by year');
       expect(table.querySelectorAll('tbody tr:not(.total-row)').length).toBe(30);
       expect(totals.slice(1, 3)).toEqual([
         component.formatWholeDollars(component.taxSavingsTotals.interestOnly),
@@ -2764,7 +2765,7 @@ describe('RentVsPurchaseComponent', () => {
 
         for (const card of Array.from(netWorthRow()!.querySelectorAll('.net-worth'))) {
           const details = card.querySelectorAll('details');
-          // The 100% card also has "Tax savings by year"
+          // The 100% card also has "Extra invested tax savings by year"
           expect(details.length).toBe(card.querySelector('#netWorth100') ? 2 : 1);
           details.forEach(table => {
             expect(table.open).toBeFalse();
