@@ -870,19 +870,23 @@ export class RentVsPurchaseComponent {
     const extraTaxLine = (detail: string, amount: number): NetWorthLine[] =>
       this.taxBracket > 0 ? [{ label: 'Extra invested tax savings', detail, amount: Math.round(amount) }] : [];
 
+    // "growing at 6% per year"; a negative rate isn't growth
+    const growing = `${(Number(this.pledgeGrowthReturn) || 0) < 0 ? 'changing' : 'growing'} at `
+      + `${this.formatRate(this.pledgeGrowthReturn)} per year`;
+
     const P = this.purchasePriceExact;
     this.ioHomeValue = grow(P);
     this.ioNetWorthLines = [
       { label: 'Home value', detail: homeDetail, amount: Math.round(this.ioHomeValue) },
       {
         label: 'Pledged investments',
-        detail: `20% of price at ${this.formatRate(this.pledgeGrowthReturn)} a year`
+        detail: `20% of price ${growing}`
           + (this.monthlyPledgeAddition > 0
             ? ` + ${this.formatNumberWithCommas(this.monthlyPledgeAddition)}/mo added` : ''),
         amount: Math.round(this.lookAheadEnd?.investments ?? 0),
       },
       ...extraTaxLine(
-        `matches what the 80% side loses as its tax break shrinks, at ${this.formatRate(this.pledgeGrowthReturn)} a year`,
+        `matches what the 80% side loses as its tax break shrinks, ${growing}`,
         this.taxSavingsRows.at(-1)?.extraInvestments ?? 0),
       { label: 'Loan balance', detail: `assumes interest-only payments for all ${LOAN_TERM_YEARS} years`, amount: -Math.round(P) },
     ];

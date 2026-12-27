@@ -2335,7 +2335,7 @@ describe('RentVsPurchaseComponent', () => {
       const line = component.ioNetWorthLines.find(l => l.label === 'Pledged investments')!;
 
       expect(line.amount).toBe(Math.round(component.lookAheadRows[30].investments));
-      expect(line.detail).toBe('20% of price at 3% a year + $381.54/mo added');
+      expect(line.detail).toBe('20% of price growing at 3% per year + $381.54/mo added');
       expect(component.ioNetWorth)
         .toBe(500_000 + line.amount + Math.round(component.taxSavingsRows[29].extraInvestments) - 500_000);
     });
@@ -2347,7 +2347,7 @@ describe('RentVsPurchaseComponent', () => {
       expect(component.ioMonthlyCost).toBeGreaterThan(component.amortMonthlyCost);
       expect(component.monthlyPledgeAddition).toBe(0);
       component.lookAheadRows.forEach(row => expect(row.added).toBe(0));
-      expect(component.ioNetWorthLines[1].detail).toBe('20% of price at 0% a year');
+      expect(component.ioNetWorthLines[1].detail).toBe('20% of price growing at 0% per year');
     });
 
     it('adds nothing on the rent tab, where both monthly costs equal the rent', () => {
@@ -2438,7 +2438,7 @@ describe('RentVsPurchaseComponent', () => {
         usePrice(500_000);
         fixture.detectChanges();
 
-        expect(el().querySelector('#netWorthRow .net-worth')!.textContent).toContain('20% of price at 0% a year + $381.54/mo added');
+        expect(el().querySelector('#netWorthRow .net-worth')!.textContent).toContain('20% of price growing at 0% per year + $381.54/mo added');
       });
     });
   });
@@ -2571,6 +2571,27 @@ describe('RentVsPurchaseComponent', () => {
       fixture.detectChanges();
       expect(component.ioMonthlyCost).toBeGreaterThan(component.amortMonthlyCost);
       expect(note()).toBe(wording);
+    });
+
+    it('says what the pledged investments and extra tax savings grow at, on both tabs', () => {
+      const details = () => component.ioNetWorthLines.slice(1, 3).map(line => line.detail);
+      component.pledgeGrowthReturn = 6;
+      setRent(4000);
+      const growing = [
+        '20% of price growing at 6% per year',
+        'matches what the 80% side loses as its tax break shrinks, growing at 6% per year',
+      ];
+      expect(details()).toEqual(growing);
+
+      component.setMode('price');
+      component.homePrice = 500_000;
+      component.recalculate();
+      expect(details()[0]).toContain(growing[0]);
+      expect(details()[1]).toBe(growing[1]);
+
+      component.pledgeGrowthReturn = -2;
+      component.recalculate();
+      expect(details()[1]).toContain('changing at −2% per year');
     });
 
     it('hides the line and the table at a 0% bracket', () => {
