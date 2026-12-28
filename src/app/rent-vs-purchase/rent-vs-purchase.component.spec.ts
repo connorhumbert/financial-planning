@@ -1470,7 +1470,7 @@ describe('RentVsPurchaseComponent', () => {
         expect(label('#rentTab')).toBe(
           'I am currently renting and would like to own ' +
             'Show me how much house I can buy for the same monthly cost ' +
-            'using 100% financing vs 80% financing',
+            'by comparing 100% financing vs 80% financing',
         );
         expect(label('#priceTab')).toBe(
           'Start with a home price and show me why I should finance 100% of the purchase price ' +
