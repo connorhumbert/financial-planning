@@ -657,7 +657,7 @@ details[open] > summary .tap-hint { display: none; }
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   width: 100%;
-  max-width: 840px;
+  max-width: 960px;
   padding: 6px;
   border-radius: 16px;
   background: var(--color-surface);
@@ -686,8 +686,15 @@ details[open] > summary .tap-hint { display: none; }
   display: block;
 }
 
+.mode-tab-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
 .mode-tab-detail {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.4;
