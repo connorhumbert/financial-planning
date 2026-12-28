@@ -1275,7 +1275,7 @@ describe('RentVsPurchaseComponent', () => {
     });
   });
 
-  describe('purchase price calculator ("Start with a home price")', () => {
+  describe('purchase price calculator (price tab)', () => {
     // Enter a purchase price on the price tab.
     function setPrice(amount: number | null): void {
       component.homePrice = amount;
@@ -1473,7 +1473,8 @@ describe('RentVsPurchaseComponent', () => {
             'with 100% financing vs 80% financing',
         );
         expect(label('#priceTab')).toBe(
-          'Start with a home price and show me why I should finance 100% of the purchase price ' +
+          'I am currently in the market to purchase a home ' +
+            'Show me why I should finance 100% of the purchase price ' +
             'and only pay the interest cost vs financing 80% of the purchase price and amortize ' +
             'the payment',
         );

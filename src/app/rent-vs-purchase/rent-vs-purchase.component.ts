@@ -134,7 +134,7 @@ export class RentVsPurchaseComponent {
   features: FeatureFlags = { ...FEATURE_FLAGS };
 
   mode: CalculatorMode = 'rent';
-  // Purchase price entered on the "Start with a home price" tab
+  // Purchase price entered on the price tab
   homePrice: number | null = null;
 
   purchasePrice: number = 0;
@@ -368,7 +368,7 @@ export class RentVsPurchaseComponent {
     return this.mode === 'rent' && this.fixedCostsExceedRent;
   }
 
-  // "Start with a home price": both scenarios use the entered price, and the
+  // Price tab: both scenarios use the entered price, and the
   // breakdown totals give the monthly cost of each.
   calculateFromPrice(): void {
     const price = Math.max(Number(this.homePrice) || 0, 0);

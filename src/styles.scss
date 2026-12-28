@@ -657,7 +657,6 @@ details[open] > summary .tap-hint { display: none; }
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   width: 100%;
-  max-width: 960px;
   padding: 6px;
   border-radius: 16px;
   background: var(--color-surface);
@@ -669,7 +668,7 @@ details[open] > summary .tap-hint { display: none; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 20px;
+  padding: 12px;
   border: none;
   border-radius: 12px;
   background: transparent;
@@ -719,10 +718,6 @@ details[open] > summary .tap-hint { display: none; }
 @media (max-width: 560px) {
   .mode-tabs {
     grid-template-columns: 1fr;
-  }
-
-  .mode-tab {
-    padding: 12px;
   }
 }
 
