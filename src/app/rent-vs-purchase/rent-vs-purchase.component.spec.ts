@@ -1468,7 +1468,8 @@ describe('RentVsPurchaseComponent', () => {
         fixture.detectChanges();
         const label = (tab: string) => text(tab)?.replace(/\s+/g, ' ');
         expect(label('#rentTab')).toBe(
-          'Start with cost to rent and show me how much house I can buy for the same monthly cost ' +
+          'I am currently renting and would like to own ' +
+            'Show me how much house I can buy for the same monthly cost ' +
             'using 100% financing vs 80% financing',
         );
         expect(label('#priceTab')).toBe(
