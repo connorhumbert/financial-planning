@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A static Angular 18 site, titled "Proper Financing of Your Home to Build Your Wealth" (a rent vs. buy calculator), with a smaller line under the title: "Compare 100% and 80% financing and see your net worth after 30 years." The user chose both. It has two modes, picked with tabs at the top of the page:
+A static Angular 18 site, titled "Trust your common sense: keeping 100% of your money invested for your future is the fastest way to an early retirement." (a rent vs. buy calculator), with three paragraphs under the title (`.page-intro`). The title and paragraphs are the user's own words, so don't reword them. The browser tab shows only "Trust your common sense". It has two modes, picked with tabs at the top of the page:
 
 - **Start with cost to rent** (`mode = 'rent'`; the user chose the button's full wording, "Start with cost to rent and show me how much house I can buy for the same monthly cost using 100% financing vs 80% financing"): the user enters monthly rent costs, and the site solves for the **highest purchase price** whose monthly cost to own equals that rent.
 - **Start with a home price** (`mode = 'price'`; full wording, also the user's: "Start with a home price and show me why I should finance 100% of the purchase price and only pay the interest cost vs financing 80% of the purchase price and amortize the payment"): the user enters a price, and the site shows the **monthly cost to own** it.

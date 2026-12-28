@@ -9,20 +9,6 @@
   gap: 24px;
 }
 
-.page-title {
-  font-size: 2.25rem;
-  font-weight: 750;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
-.page-tagline {
-  margin-top: 8px;
-  color: var(--color-on-dark-muted);
-  text-wrap: balance;
-}
-
 .rent-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -141,9 +127,5 @@
   .page {
     padding: 0 16px;
     gap: 16px;
-  }
-
-  .page-title {
-    font-size: 1.75rem;
   }
 }

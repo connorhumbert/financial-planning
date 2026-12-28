@@ -913,13 +913,18 @@ describe('RentVsPurchaseComponent', () => {
     const text = (selector: string) =>
       (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
 
-    it('shows the page title and the smaller line under it on both tabs', () => {
+    it('shows the page title and the text under it on both tabs', () => {
       for (const mode of ['rent', 'price'] as const) {
         component.setMode(mode);
         fixture.detectChanges();
-        expect(text('.page-title')).withContext(mode).toBe('Proper Financing of Your Home to Build Your Wealth');
-        expect(text('.page-tagline')).withContext(mode)
-          .toBe('Compare 100% and 80% financing and see your net worth after 30 years.');
+        expect(text('.page-title')?.replace(/\s+/g, ' ')).withContext(mode).toBe(
+          'Trust your common sense: keeping 100% of your money invested for your future is the fastest way to an early retirement.');
+        const intro = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.page-intro p'), (p) => p.textContent);
+        expect(intro).withContext(mode).toEqual([
+          'They tell you to borrow 80% of the purchase price of your home but not the remaining 20%. They are telling you not to trust your common sense.',
+          'If they are agreeing that you can grow your portfolio at a greater rate of return on the first 80% of the purchase price of your home, then why not the other 20%?',
+          "If you don't believe you can grow your portfolio at a rate of return above the interest rate on the mortgage, you should pay cash. If you believe you can grow the portfolio at a greater rate of return, borrow 100%. Common sense.",
+        ]);
       }
     });
 
