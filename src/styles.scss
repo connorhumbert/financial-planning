@@ -627,6 +627,11 @@ details[open] > summary .tap-hint { display: none; }
   color: var(--color-on-dark-muted);
 }
 
+.page-intro strong {
+  color: var(--color-surface);
+  font-weight: 700;
+}
+
 @media (max-width: 860px) {
   .page-intro {
     grid-template-columns: minmax(0, 1fr);
