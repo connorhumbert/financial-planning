@@ -918,7 +918,7 @@ describe('RentVsPurchaseComponent', () => {
         component.setMode(mode);
         fixture.detectChanges();
         expect(text('.page-title')?.replace(/\s+/g, ' ')).withContext(mode).toBe(
-          'Trust your common sense: keeping 100% of your money invested for your future is the fastest way to an early retirement.');
+          'When it comes to mortgage financing, trust your common sense: keeping 100% of your money invested for your future is the fastest way to an early retirement.');
         const intro = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.page-intro p'), (p) => p.textContent);
         expect(intro).withContext(mode).toEqual([
           'They tell you to borrow 80% of the purchase price of your home but not the remaining 20%. They are telling you not to trust your common sense.',
