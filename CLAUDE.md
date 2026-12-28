@@ -112,6 +112,7 @@ The bar charts are plain HTML/CSS (`.la-*` classes in `styles.scss`), not SVG or
 - The 80% result card says "30-year amortized loan · 20% down payment"; the user chose "amortized" over "fixed".
 - The "Extra invested" note under "Extra invested tax savings by year" (`#extraInvestedNote`) is wording the user approved. The user asked for nothing more in it, even when 100% starts out costing more on the price tab and invests only what's left after that gap.
 - In the 100% Net worth card, the Pledged investments and Extra invested tax savings lines end in "growing at X% per year" (the user's wording; "changing at" when the rate is negative).
+- In the note under Pledge account return (`#pledgeTotal`), "Only 20% of the purchase price is used in the pledge account return calculation" is the user's wording.
 - Text that states an assumption says so (e.g. itemized deductions, interest-only payments for all 30 years).
 - `formatRate()` shows a yearly rate with a true minus sign, and wording around a rate has to read well when it's negative.
 
